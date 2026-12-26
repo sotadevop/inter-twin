@@ -1,0 +1,53 @@
+name: Build and test
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test windows/Tests
+      - run: dotnet build windows/App -c Release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: InterTwin-Windows
+          if-no-files-found: error
+          path: |
+            windows/App/bin/Release/net48/*.exe
+            windows/App/bin/Release/net48/*.dll
+            windows/App/bin/Release/net48/*.config
+
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - run: swift build --package-path mac
+      # The Mac code talks to the real server code from the Windows app.
+      - name: Test against the Windows server code
+        env:
+          INTERTWIN_TEST_PORT: "47811"
+        run: |
+          dotnet build windows/Loopback
+          dotnet windows/Loopback/bin/Debug/net10.0/InterTwin.Loopback.dll "$INTERTWIN_TEST_PORT" &
+          server=$!
+          trap 'kill $server' EXIT
+          for _ in $(seq 20); do nc -z 127.0.0.1 "$INTERTWIN_TEST_PORT" && break; sleep 0.5; done
+          swift test --package-path mac

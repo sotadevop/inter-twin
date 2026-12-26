@@ -1,0 +1,20 @@
+# Build output
+.build/
+bin/
+obj/
+*.app/
+
+# Editors and systems
+.DS_Store
+.vs/
+.vscode/
+.swiftpm/
+xcuserdata/
+
+# Local secrets must never be committed
+*.pfx
+*.p12
+*.pem
+*.key
+.env
+.claude/settings.local.json

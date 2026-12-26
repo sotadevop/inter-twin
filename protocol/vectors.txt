@@ -1,0 +1,8 @@
+# Both apps must compute exactly these values. Checked by the tests on both sides.
+certificateHash=000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f
+macNonce=6465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f80818283
+pcNonce=c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7
+commitment=79cbecb6ac027f25c4f21e8cf40f3f813ac4a28fc6fd751d6fffc90e0b878227
+code=853708
+moveFrame=1500040010ffe8
+enterFrame=1400028000

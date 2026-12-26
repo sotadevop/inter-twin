@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- net48 is part of Windows, so the app needs no extra install. net10.0 lets the same code be tested on any system. -->
+    <TargetFrameworks>net48;net10.0</TargetFrameworks>
+    <RootNamespace>InterTwin.Core</RootNamespace>
+  </PropertyGroup>
+</Project>
