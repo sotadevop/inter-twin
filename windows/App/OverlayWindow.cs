@@ -44,11 +44,11 @@ internal abstract class OverlayWindow : Form
     /// Also puts it above other windows that want to be on top, such as Task Manager. BringToFront
     /// isn't reliable here, because Windows restricts it to the program in front.
     /// </summary>
-    internal static bool PutOnTop(Form window)
+    internal static void PutOnTop(Form window)
     {
         const uint keepSize = 0x1, keepPlace = 0x2, dontActivate = 0x10;
         IntPtr topmost = new(-1);
-        return SetWindowPos(window.Handle, topmost, 0, 0, 0, 0, keepSize | keepPlace | dontActivate);
+        SetWindowPos(window.Handle, topmost, 0, 0, 0, 0, keepSize | keepPlace | dontActivate);
     }
 
     [DllImport("user32.dll", SetLastError = true)]

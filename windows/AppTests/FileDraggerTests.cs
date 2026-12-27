@@ -90,46 +90,15 @@ public sealed class FileDraggerTests : IDisposable
     private async Task MoveToTargetAsync()
     {
         await Task.Delay(300);
-        target!.Invoke(new Action(() =>
-        {
-            for (int i = 0; i < 3; i++)
-            {
-                bool done = OverlayWindow.PutOnTop(target);
-                int error = System.Runtime.InteropServices.Marshal.GetLastWin32Error();
-                report += $"[{done} {error} {Style(target.Handle)}]";
-                Thread.Sleep(20);
-                report += $"[{Style(target.Handle)}]";
-            }
-            report += $"[front {Describe(GetForegroundWindow())}]";
-        }));
+        target!.Invoke(new Action(() => OverlayWindow.PutOnTop(target)));
         for (int step = 0; step < 100 && !hovered.Task.IsCompleted; step++)
         {
             PointAt(440 + step % 10, 450); // keeps moving, like a real hand
             await Task.Delay(30);
         }
         Assert.True(hovered.Task.IsCompleted, $"The drag never arrived at the window. Pointer {Cursor.Position}, "
-            + $"button {Control.MouseButtons}, window {Describe(WindowFromPoint(Cursor.Position))}, report: {report}, "
-            + $"target {target.Invoke(new Func<string>(() => $"{target.Bounds} visible {target.Visible} {target.WindowState} {Style(target.Handle)}"))}, "
-            + $"other {Style(WindowFromPoint(Cursor.Position))}");
+            + $"button {Control.MouseButtons}, window {Describe(WindowFromPoint(Cursor.Position))}, report: {report}");
     }
-
-    private static string Style(IntPtr window)
-    {
-        GetWindowRect(window, out Rectangle area);
-        return $"shown {IsWindowVisible(window)} style {GetWindowLong(window, -20):x} at {area.X},{area.Y} to {area.Width},{area.Height}";
-    }
-
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern int GetWindowLong(IntPtr window, int index);
-
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern bool IsWindowVisible(IntPtr window);
-
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern bool GetWindowRect(IntPtr window, out Rectangle area);
-
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern IntPtr GetForegroundWindow();
 
     private static string Describe(IntPtr window)
     {
