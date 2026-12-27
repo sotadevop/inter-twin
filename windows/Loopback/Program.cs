@@ -55,7 +55,7 @@ internal sealed class Handler : ILinkHandler
     public void Scroll(int dx, int dy) { }
     public void Leave() { }
 
-    // Plays Explorer: reads everything after the drop, and reports a checksum per file.
+    // Plays Explorer: reads everything after the drop, and reports a checksum.
     private FileOffer? held;
     public void BeginFileDrag(FileOffer offer) => held = offer;
     public void CancelFileDrag(uint offer) => Report("cancelled");
@@ -71,6 +71,8 @@ internal sealed class Handler : ILinkHandler
             results.Add($"{item.Path} {read} {Convert.ToHexString(Pairing.Hash(contents))[..8]}");
         }
         offer.Finish();
-        Report(string.Join(";", results));
+        // Screen names are cut off after 60 characters, so only a checksum of the whole list goes back.
+        byte[] all = System.Text.Encoding.UTF8.GetBytes(string.Join(";", results));
+        Report("files " + Convert.ToHexString(Pairing.Hash(all))[..8]);
     });
 }

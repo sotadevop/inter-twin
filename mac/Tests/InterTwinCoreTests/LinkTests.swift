@@ -46,12 +46,11 @@ final class LinkTests: XCTestCase {
         try large.write(to: folder.appendingPathComponent("large.bin"))
         try Data().write(to: folder.appendingPathComponent("nothing.txt"))
 
-        func result(_ name: String, _ contents: Data) -> String {
-            let hash = Pairing.hash(contents).prefix(4).map { String(format: "%02X", $0) }.joined()
-            return "\(name) \(contents.count) \(hash)"
-        }
+        func checksum(_ data: Data) -> String { Pairing.hash(data).prefix(4).map { String(format: "%02X", $0) }.joined() }
+        func result(_ name: String, _ contents: Data) -> String { "\(name) \(contents.count) \(checksum(contents))" }
         let top = folder.lastPathComponent
-        let expected = [top, result("\(top)\\large.bin", large), result("\(top)\\nothing.txt", Data())].joined(separator: ";")
+        let list = [top, result("\(top)\\large.bin", large), result("\(top)\\nothing.txt", Data())].joined(separator: ";")
+        let expected = "files " + checksum(Data(list.utf8))
 
         let arrived = expectation(description: "the PC read everything and is done")
         arrived.expectedFulfillmentCount = 2
