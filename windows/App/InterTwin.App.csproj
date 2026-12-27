@@ -7,6 +7,8 @@
     <AssemblyName>InterTwin</AssemblyName>
     <RootNamespace>InterTwin.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- On Windows, .NET adds this by itself. Written out, packages.lock.json is the same everywhere. The program still runs as 64-bit. -->
+    <RuntimeIdentifiers>win-x86</RuntimeIdentifiers>
   </PropertyGroup>
   <ItemGroup>
     <!-- Compiled in instead of referenced, so the whole app is a single InterTwin.exe. -->
