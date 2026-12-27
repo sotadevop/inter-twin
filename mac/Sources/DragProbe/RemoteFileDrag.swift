@@ -21,6 +21,8 @@ final class RemoteFileDrag: NSObject {
     private let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: side, height: side),
                                  styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
     private var waiting: RemoteOffer?
+    /// The person let go before the drag could start.
+    private var isLetGo = false
     private var current: Delivery?
     private var earlier: [Delivery] = []
 
@@ -48,8 +50,12 @@ final class RemoteFileDrag: NSObject {
         // A drop that never asked for its files won't do it any more.
         earlier.removeAll { $0.finishIfUnused() }
         waiting = offer
+        isLetGo = false
         attempt(1, at: pointer)
     }
+
+    /// Without this, another attempt would press a button that nobody holds.
+    func letGo() { isLetGo = true }
 
     /// For when the link ends, or the PC takes its mouse back. The button is let go after this.
     func cancel() {
@@ -67,11 +73,11 @@ final class RemoteFileDrag: NSObject {
 
     private func attempt(_ number: Int, at pointer: @escaping () -> CGPoint?) {
         guard waiting != nil, let point = pointer() else { return }
-        guard number <= RemoteFileDrag.attempts else {
+        guard number <= RemoteFileDrag.attempts, !isLetGo else {
             waiting?.finish()
             waiting = nil
             window.orderOut(nil)
-            onProblem?("macOS didn't start the drag. Try it again.")
+            if !isLetGo { onProblem?("macOS didn't start the drag. Try it again.") }
             return
         }
         // Cocoa counts from the bottom of the first screen, and events from its top.

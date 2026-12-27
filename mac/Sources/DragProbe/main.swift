@@ -53,7 +53,15 @@ DispatchQueue.global().async {
     wait(1)
     round(1, "first", cancel: false)
     round(2, "cancelled", cancel: true)
-    round(3, "first", cancel: false)
+    print("-- quick")
+    main {
+        guest.handle(.edge(PCPosition(screen: 0, x: 0, y: 30000), CGVector(dx: -20, dy: 0), withFiles: true))
+        guest.receive(offer(4, "quick"))
+        guest.handle(.button(0, down: false))
+    }
+    wait(3)
+    print("desktop", list(), "button", NSEvent.pressedMouseButtons)
+    main { guest.stop() }
     for f in ["first.txt", "first folder/inside.txt"] {
         let u = desktop.appendingPathComponent(f)
         print(f, (try? Data(contentsOf: u)) == contents, (try? u.resourceValues(forKeys: [.quarantinePropertiesKey]).quarantineProperties?.count) as Any)
