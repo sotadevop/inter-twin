@@ -6,6 +6,7 @@ final class MainWindow: NSWindow {
     var onDisconnect: (() -> Void)?
     var onConfirm: (() -> Void)?
     var onForget: (() -> Void)?
+    var onProtectMenuBar: ((Bool) -> Void)?
 
     enum Mode { case idle, connecting, asking, connected }
 
@@ -15,10 +16,11 @@ final class MainWindow: NSWindow {
     private let main = NSButton(title: "Connect", target: nil, action: nil)
     private let match = NSButton(title: "Codes match", target: nil, action: nil)
     private let forget = NSButton(title: "Forget PC", target: nil, action: nil)
+    private let protect = NSButton(checkboxWithTitle: "Protect the menu bar: cross only after a short push", target: nil, action: nil)
     private var mode = Mode.idle
 
-    init(host: String, isPaired: Bool) {
-        super.init(contentRect: CGRect(x: 0, y: 0, width: 440, height: 250),
+    init(host: String, isPaired: Bool, protectsMenuBar: Bool) {
+        super.init(contentRect: CGRect(x: 0, y: 0, width: 440, height: 280),
                    styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
         title = "InterTwin"
         appearance = NSAppearance(named: .darkAqua)
@@ -27,14 +29,16 @@ final class MainWindow: NSWindow {
         address.stringValue = host
         address.placeholderString = "Address shown on Windows, for example 192.168.1.20"
         code.font = .monospacedDigitSystemFont(ofSize: 34, weight: .bold)
-        for (button, action) in [(main, #selector(mainPressed)), (match, #selector(matchPressed)), (forget, #selector(forgetPressed))] {
+        for (button, action) in [(main, #selector(mainPressed)), (match, #selector(matchPressed)), (forget, #selector(forgetPressed)),
+                                 (protect, #selector(protectPressed))] {
             button.target = self
             button.action = action
         }
         main.keyEquivalent = "\r"
+        protect.state = protectsMenuBar ? .on : .off
 
         let buttons = NSStackView(views: [main, match, forget])
-        let stack = NSStackView(views: [NSTextField(labelWithString: "Windows address"), address, status, code, buttons])
+        let stack = NSStackView(views: [NSTextField(labelWithString: "Windows address"), address, status, code, buttons, protect])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 12
@@ -70,4 +74,5 @@ final class MainWindow: NSWindow {
 
     @objc private func matchPressed() { onConfirm?() }
     @objc private func forgetPressed() { onForget?() }
+    @objc private func protectPressed() { onProtectMenuBar?(protect.state == .on) }
 }

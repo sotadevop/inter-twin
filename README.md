@@ -8,6 +8,8 @@ over the top edge of the Mac screen and it continues on the Windows monitor abov
 - The Mac's trackpad moves the Windows pointer, clicks and scrolls.
 - Pairing with a 6-digit code, then an encrypted connection.
 
+- An optional protection for the menu bar: cross only after a short push at the edge.
+
 Not there yet: keyboard, dragging files, and crossing at the right edge.
 
 ## Start it

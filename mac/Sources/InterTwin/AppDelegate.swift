@@ -22,7 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        let window = MainWindow(host: settings.host, isPaired: isPaired)
+        let window = MainWindow(host: settings.host, isPaired: isPaired, protectsMenuBar: settings.protectsMenuBar)
         window.onConnect = { [weak self] host in self?.connect(to: host) }
         window.onDisconnect = { [weak self] in self?.link?.close() }
         window.onConfirm = { [weak self] in
@@ -36,6 +36,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.save()
             self.window?.show(.idle, "Forgotten. Click \"Pair a Mac\" on Windows, then Connect here.", isPaired: false)
         }
+        window.onProtectMenuBar = { [weak self] isOn in
+            guard let self else { return }
+            self.settings.protectsMenuBar = isOn
+            self.capture.protectsMenuBar = isOn
+            self.save()
+        }
+        capture.protectsMenuBar = settings.protectsMenuBar
         self.window = window
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)

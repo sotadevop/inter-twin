@@ -1,6 +1,7 @@
 import AppKit
 
 /// Measures the first second after each crossing and prints one line to Terminal.
+/// Only runs when the app is started with INTERTWIN_TIMING=1.
 ///
 /// It tells three causes of a stutter apart: macOS sends no movement for a while (gap),
 /// this app is too busy to handle it (delay), or the network is slow (round trip).
@@ -11,6 +12,7 @@ final class CrossingTimer {
     /// Asks the link for its latest round trip, in seconds.
     var roundTrip: (() -> TimeInterval?)?
 
+    private let isEnabled = ProcessInfo.processInfo.environment["INTERTWIN_TIMING"] == "1"
     private var startedAt: TimeInterval?
     private var edgeReachedAt: TimeInterval?
     private var marks: [String] = []
@@ -26,6 +28,7 @@ final class CrossingTimer {
     }
 
     func start(eventTime: TimeInterval) {
+        guard isEnabled else { return }
         let start = now
         startedAt = start
         marks = ["at edge \(milliseconds(start - (edgeReachedAt ?? start)))"]

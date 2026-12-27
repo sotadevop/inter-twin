@@ -22,6 +22,10 @@ final class PointerCapture {
     var ping: (() -> Void)?
     let timer = CrossingTimer()
 
+    var protectsMenuBar = false {
+        didSet { detector = EdgeDetector(protectsMenuBar: protectsMenuBar) }
+    }
+
     private(set) var isOnWindows = false
     private var isEnabled = false
     private var detector = EdgeDetector()
@@ -40,7 +44,7 @@ final class PointerCapture {
     func enable() {
         guard !isEnabled else { return }
         isEnabled = true
-        detector = EdgeDetector()
+        detector = EdgeDetector(protectsMenuBar: protectsMenuBar)
         NSEvent.isMouseCoalescingEnabled = false // merged events would lose some movement
         // By default macOS ignores the trackpad for a quarter of a second after an app moves the pointer.
         CGEventSource(stateID: .combinedSessionState)?.localEventsSuppressionInterval = 0

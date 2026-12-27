@@ -2,16 +2,20 @@ import CoreGraphics
 
 /// Decides when the pointer crosses the top edge.
 ///
-/// Moving up at the very edge is enough. Asking for more of a push would protect the menu bar
-/// better, but measurements showed that even 25 points felt like a stop of a quarter second.
+/// Normally, moving up at the very edge is enough. With menu bar protection you have to keep
+/// pushing for a moment, which avoids accidental crossings but feels like a short stop.
 public struct EdgeDetector {
-    /// In points. Higher means fewer accidental crossings, lower means less waiting at the edge.
-    public static let requiredPush: CGFloat = 1
+    // In points. 25 takes up to a quarter of a second when you move slowly.
+    private static let instantPush: CGFloat = 1
+    private static let protectedPush: CGFloat = 25
     private static let edgeThickness: CGFloat = 2
 
+    private let requiredPush: CGFloat
     private var push: CGFloat = 0
 
-    public init() {}
+    public init(protectsMenuBar: Bool = false) {
+        requiredPush = protectsMenuBar ? EdgeDetector.protectedPush : EdgeDetector.instantPush
+    }
 
     /// - Parameters:
     ///   - location: the pointer in screen coordinates, where y grows upwards
@@ -25,7 +29,7 @@ public struct EdgeDetector {
             return nil
         }
         push -= deltaY
-        guard push >= EdgeDetector.requiredPush else { return nil }
+        guard push >= requiredPush else { return nil }
         push = 0
         let fraction = min(max((location.x - screen.minX) / screen.width, 0), 1)
         return UInt16((fraction * 65535).rounded())

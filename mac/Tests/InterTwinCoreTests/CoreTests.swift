@@ -58,6 +58,22 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(detector.moved(to: top, deltaY: -5, screen: screen), 32768)
     }
 
+    func testMenuBarProtectionAsksForAPush() {
+        var detector = EdgeDetector(protectsMenuBar: true)
+        let top = CGPoint(x: 500, y: 600)
+        XCTAssertNil(detector.moved(to: top, deltaY: -15, screen: screen))
+        XCTAssertNil(detector.moved(to: CGPoint(x: 500, y: 590), deltaY: 10, screen: screen)) // starts over
+        XCTAssertNil(detector.moved(to: top, deltaY: -15, screen: screen))
+        XCTAssertEqual(detector.moved(to: top, deltaY: -15, screen: screen), 32768)
+    }
+
+    func testSettingsFromTheFirstVersionStillOpen() throws {
+        let old = #"{"macID":"AAAAAAAAAAAAAAAAAAAAAA==","host":"pc","pairedPC":{"certificateHash":"AQ==","token":"Ag=="}}"#
+        let settings = try JSONDecoder().decode(Settings.self, from: Data(old.utf8))
+        XCTAssertEqual(settings.pairedPC?.token, Data([2])) // nobody has to pair again after an update
+        XCTAssertFalse(settings.protectsMenuBar)
+    }
+
     func testSmallMovementsAreNotLost() {
         var accumulator = DeltaAccumulator(scale: 1)
         XCTAssertNil(accumulator.add(0.4, 0))

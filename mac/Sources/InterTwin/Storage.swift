@@ -1,12 +1,6 @@
 import Foundation
 import InterTwinCore
 
-struct Settings: Codable {
-    var macID = Pairing.randomBytes(Pairing.macIDSize)
-    var host = ""
-    var pairedPC: PairedPC?
-}
-
 /// Keeps the settings in ~/Library/Application Support/InterTwin, readable only by your account.
 ///
 /// The keychain would be the better place for the token, but it ties access to a stable code
