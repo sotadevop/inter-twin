@@ -21,11 +21,9 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet test windows/Tests
-      - run: dotnet test windows/AppTests --blame-hang-timeout 60s --filter FileDraggerTests
+      - run: dotnet test windows/AppTests --blame-hang-timeout 60s --filter "FileDraggerTests|LocalInputTests" --logger "console;verbosity=normal"
         continue-on-error: true
-      - run: dotnet test windows/AppTests --blame-hang-timeout 60s --no-build --filter "FileDraggerTests|ExplorerDropTests"
-        continue-on-error: true
-      - run: dotnet test windows/AppTests --blame-hang-timeout 60s --no-build --filter "FileDraggerTests|LocalInputTests"
+      - run: dotnet test windows/AppTests --blame-hang-timeout 60s --no-build --filter FileDraggerTests --logger "console;verbosity=normal"
         continue-on-error: true
       - run: dotnet build windows/App -c Release
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

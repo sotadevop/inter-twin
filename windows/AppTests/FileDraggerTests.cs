@@ -20,10 +20,11 @@ public sealed class FileDraggerTests : IDisposable
     private readonly TaskCompletionSource<bool> hovered = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource<bool> dropped = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private Form? target;
+    private string report = "";
 
     public FileDraggerTests()
     {
-        dragger = new FileDragger(input, _ => { });
+        dragger = new FileDragger(input, text => report += text + " ");
         TaskCompletionSource<bool> shown = new();
         Thread thread = new(() =>
         {
@@ -94,8 +95,26 @@ public sealed class FileDraggerTests : IDisposable
             PointAt(440 + step % 10, 450); // keeps moving, like a real hand
             await Task.Delay(30);
         }
-        Assert.True(hovered.Task.IsCompleted, "The drag never arrived at the window.");
+        Assert.True(hovered.Task.IsCompleted, $"The drag never arrived at the window. Pointer {Cursor.Position}, "
+            + $"button {Control.MouseButtons}, window {Describe(WindowFromPoint(Cursor.Position))}, report: {report}");
     }
+
+    private static string Describe(IntPtr window)
+    {
+        System.Text.StringBuilder name = new(100), title = new(100);
+        GetClassName(window, name, 100);
+        GetWindowText(window, title, 100);
+        return $"{name} '{title}'";
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr WindowFromPoint(Point point);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int GetClassName(IntPtr window, System.Text.StringBuilder text, int size);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int GetWindowText(IntPtr window, System.Text.StringBuilder text, int size);
 
     private void PointAt(int x, int y)
     {
