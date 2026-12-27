@@ -5,7 +5,8 @@ import CoreGraphics
 /// Reaching the edge isn't enough, because that happens every time you use the menu bar.
 /// You have to keep pushing against it for a moment.
 public struct EdgeDetector {
-    public static let requiredPush: CGFloat = 60
+    /// In points. Higher means fewer accidental crossings, lower means less waiting at the edge.
+    public static let requiredPush: CGFloat = 25
     private static let edgeThickness: CGFloat = 2
 
     private var push: CGFloat = 0

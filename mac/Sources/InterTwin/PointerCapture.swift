@@ -36,6 +36,9 @@ final class PointerCapture {
         isEnabled = true
         detector = EdgeDetector()
         NSEvent.isMouseCoalescingEnabled = false // merged events would lose some movement
+        // By default macOS ignores the trackpad for a quarter of a second after an app moves the pointer.
+        CGEventSource(stateID: .combinedSessionState)?.localEventsSuppressionInterval = 0
+        prepareShields()
 
         let events: NSEvent.EventTypeMask = [
             .mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged,
@@ -62,6 +65,9 @@ final class PointerCapture {
             center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
                 self?.otherAppCameToFront()
             },
+            center.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+                self?.prepareShields()
+            },
         ]
     }
 
@@ -69,6 +75,7 @@ final class PointerCapture {
         returnToMac(at: nil)
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
+        shields = []
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
         isEnabled = false
@@ -102,7 +109,6 @@ final class PointerCapture {
     private func endCrossing() {
         isOnWindows = false
         shields.forEach { $0.orderOut(nil) }
-        shields = []
         if isCursorHidden {
             CGDisplayShowCursor(CGMainDisplayID())
             isCursorHidden = false
@@ -119,6 +125,13 @@ final class PointerCapture {
         }
     }
 
+    /// Creating windows as large as the screen takes time, so it happens before the first crossing.
+    private func prepareShields() {
+        shields.forEach { $0.orderOut(nil) }
+        shields = NSScreen.screens.map(ShieldWindow.init(covering:))
+        if isOnWindows { shields.forEach { $0.orderFrontRegardless() } } // a monitor was plugged in or out
+    }
+
     private func cross(at position: UInt16) {
         isOnWindows = true
         movement = DeltaAccumulator(scale: 16)
@@ -129,7 +142,6 @@ final class PointerCapture {
 
         let front = NSWorkspace.shared.frontmostApplication
         previousApp = front == NSRunningApplication.current ? nil : front
-        shields = NSScreen.screens.map(ShieldWindow.init(covering:))
         shields.forEach { $0.orderFrontRegardless() }
         // The shield becomes the main window, so the InterTwin window stays where it was.
         shields.first?.makeKey()

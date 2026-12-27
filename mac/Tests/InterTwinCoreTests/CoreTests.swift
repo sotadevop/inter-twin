@@ -52,10 +52,10 @@ final class CoreTests: XCTestCase {
     func testTouchingTheMenuBarDoesNotCrossButPushingDoes() {
         var detector = EdgeDetector()
         let top = CGPoint(x: 500, y: 600)
-        XCTAssertNil(detector.moved(to: top, deltaY: -30, screen: screen))
+        XCTAssertNil(detector.moved(to: top, deltaY: -15, screen: screen))
         XCTAssertNil(detector.moved(to: CGPoint(x: 500, y: 590), deltaY: 10, screen: screen))
-        XCTAssertNil(detector.moved(to: top, deltaY: -40, screen: screen))
-        XCTAssertEqual(detector.moved(to: top, deltaY: -40, screen: screen), 32768)
+        XCTAssertNil(detector.moved(to: top, deltaY: -15, screen: screen))
+        XCTAssertEqual(detector.moved(to: top, deltaY: -15, screen: screen), 32768)
     }
 
     func testSmallMovementsAreNotLost() {
