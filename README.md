@@ -119,7 +119,7 @@ is nothing to install.
 - The PC can read only files you dropped there, and only until they are copied. It asks by number,
   never by path. Windows checks all names, so a file can't end up outside the folder you chose.
 - Files that the Mac downloaded from the internet count as downloads on Windows too, so Windows warns
-  before it starts them. If one dropped file is a download, all files of that drop are marked.
+  before it starts them. On network drives, that only works for the first file of a drop.
 - Whoever controls one of the paired computers controls the other. Pair only your own.
 - The apps use no code from other people. The packages for the tests are pinned by checksum, and never run
   on the computer that builds the released program.

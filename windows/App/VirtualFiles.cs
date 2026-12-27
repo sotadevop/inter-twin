@@ -34,10 +34,10 @@ internal sealed class VirtualFiles(FileOffer offer, Action finished) : ComDataOb
     };
 
     /// <summary>
-    /// If the Mac downloaded one of the files, Explorer marks them all as downloaded. Windows then warns
-    /// before it starts such a program, as if this PC had downloaded it.
+    /// With the zone, Explorer marks a file as downloaded, but only the first one of a drop.
+    /// <see cref="DownloadMarks"/> takes care of the others. This one also works on network drives.
     /// </summary>
-    private readonly FORMATETC[] formats = offer.Items.Any(item => item.IsFromInternet)
+    private readonly FORMATETC[] formats = offer.Items.FirstOrDefault()?.IsFromInternet == true
         ? BasicFormats.Append(Format(ZoneFormat, TYMED.TYMED_HGLOBAL)).ToArray()
         : BasicFormats;
 

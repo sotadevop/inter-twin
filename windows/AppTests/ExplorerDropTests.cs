@@ -18,10 +18,8 @@ namespace InterTwin.AppTests;
 /// <summary>Drops our virtual files onto a real folder, using the same Windows code that Explorer uses.</summary>
 public class ExplorerDropTests
 {
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void ExplorerCopiesFilesAndFoldersCompletely(bool isFromInternet)
+    [Fact]
+    public async Task ExplorerCopiesFilesAndFoldersCompletely()
     {
         byte[] large = new byte[3_000_001];
         new Random(1).NextBytes(large);
@@ -29,8 +27,8 @@ public class ExplorerDropTests
         FileOffer offer = new(1, new[]
         {
             new OfferedItem(0, "Trip", true, 0),
-            new OfferedItem(1, "Trip\\large.bin", false, large.Length),
-            new OfferedItem(2, "h\u00e4llo.txt", false, 2, isFromInternet),
+            new OfferedItem(1, "Trip\\large.bin", false, large.Length, isFromInternet: true),
+            new OfferedItem(2, "h\u00e4llo.txt", false, 2, isFromInternet: true),
             new OfferedItem(3, "empty.txt", false, 0),
         }, 0, mac);
 
@@ -38,27 +36,54 @@ public class ExplorerDropTests
         Directory.CreateDirectory(folder);
         try
         {
-            Exception? problem = null;
-            Thread thread = new(() =>
-            {
-                try { Drop(offer, folder, mac); } catch (Exception caught) { problem = caught; }
-            });
-            thread.SetApartmentState(ApartmentState.STA);
-            thread.Start();
-            Assert.True(thread.Join(TimeSpan.FromSeconds(60)), "The drop didn't end.");
-            Assert.Null(problem);
+            DownloadMarks marks = new(offer.Items);
+            await marks.Started;
+            DropAndWait(offer, folder, mac);
+            await marks.FinishAsync();
 
             Assert.True(mac.IsFinished);
             Assert.Equal(large, File.ReadAllBytes(Path.Combine(folder, "Trip", "large.bin")));
             Assert.Equal("hi", File.ReadAllText(Path.Combine(folder, "h\u00e4llo.txt")));
             Assert.Equal(0, new FileInfo(Path.Combine(folder, "empty.txt")).Length);
-            Assert.Equal(isFromInternet, IsMarkedAsDownload(Path.Combine(folder, "h\u00e4llo.txt")));
-            Assert.Equal(isFromInternet, IsMarkedAsDownload(Path.Combine(folder, "Trip", "large.bin")));
+            Assert.True(IsMarkedAsDownload(Path.Combine(folder, "h\u00e4llo.txt")));
+            Assert.True(IsMarkedAsDownload(Path.Combine(folder, "Trip", "large.bin")));
+            Assert.False(IsMarkedAsDownload(Path.Combine(folder, "empty.txt")));
         }
         finally
         {
             Directory.Delete(folder, recursive: true);
         }
+    }
+
+    [Fact]
+    public void ExplorerMarksTheFirstDownloadByItself()
+    {
+        FakeMac mac = new(new Dictionary<int, byte[]> { [0] = new byte[] { 104, 105 } });
+        FileOffer offer = new(1, new[] { new OfferedItem(0, "setup.exe", false, 2, isFromInternet: true) }, 0, mac);
+        string folder = Path.Combine(Path.GetTempPath(), "InterTwinTest-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            DropAndWait(offer, folder, mac);
+            Assert.True(IsMarkedAsDownload(Path.Combine(folder, "setup.exe")));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private static void DropAndWait(FileOffer offer, string folder, FakeMac mac)
+    {
+        Exception? problem = null;
+        Thread thread = new(() =>
+        {
+            try { Drop(offer, folder, mac); } catch (Exception caught) { problem = caught; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Assert.True(thread.Join(TimeSpan.FromSeconds(60)), "The drop didn't end.");
+        Assert.Null(problem);
     }
 
     /// <summary>Windows keeps the mark next to the contents, in a hidden stream that .NET Framework can't open.</summary>

@@ -135,7 +135,13 @@ internal sealed class FileDragger : IDisposable
     {
         Drag? drag = current;
         if (drag == null || !drag.IsPressed || drag.Started.Task.IsCompleted) { return; }
-        VirtualFiles files = new(drag.Offer, drag.Offer.Finish);
+        DownloadMarks marks = new(drag.Offer.Items);
+        void Finish()
+        {
+            drag.Offer.Finish();
+            _ = marks.FinishAsync();
+        }
+        VirtualFiles files = new(drag.Offer, Finish);
         try
         {
             drag.Started.TrySetResult(true);
@@ -147,7 +153,7 @@ internal sealed class FileDragger : IDisposable
             carrier!.Hide();
             End(drag);
             // If Explorer copies in the background, the files are finished when that ends.
-            if (!files.IsCopying) { drag.Offer.Finish(); }
+            if (!files.IsCopying) { Finish(); }
         }
     }
 
