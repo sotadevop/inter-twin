@@ -47,6 +47,24 @@ public class LocalInputTests
     }
 
     [Fact]
+    public void FilesComeAlongUntilTheyAreLetGo()
+    {
+        int dragged = 0, released = 0;
+        pointer.DraggedToEdge = _ => dragged++;
+        pointer.LeftReleased = () => released++;
+        pointer.Button(0, down: true);
+        pointer.Moved(1500, 2004, 1500, 1999);
+        Assert.Equal(1, dragged);
+
+        Assert.True(pointer.Capture(withFiles: true));
+        Assert.True(pointer.Button(0, down: false));
+        Assert.Equal(1, released);
+        Assert.Equal(new byte[] { 0, 0 }, Assert.Single(sent).Payload);
+        pointer.EndCapture();
+        Assert.False(pointer.Capture(withFiles: true)); // the button is up now
+    }
+
+    [Fact]
     public void CapturedInputGoesToTheMacOnly()
     {
         pointer.Capture();

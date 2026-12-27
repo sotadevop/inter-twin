@@ -33,7 +33,10 @@ internal sealed class MainWindow : Form, ILinkHandler
     public MainWindow()
     {
         dragger = new FileDragger(input, text => OnWindow(() => status.Text = text));
-        local = new LocalInput(frame => server?.SendInput(frame));
+        local = new LocalInput(
+            frame => server?.SendInput(frame),
+            files => server?.OfferFiles(files, text => OnWindow(() => status.Text = text)),
+            () => server?.DropFiles());
         clipboard = new SharedClipboard(clip => server?.OfferClip(clip));
         Text = "InterTwin";
         AutoScaleMode = AutoScaleMode.Dpi;

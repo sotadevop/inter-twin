@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Security;
@@ -28,6 +29,7 @@ internal sealed class LinkSession : IDisposable
     private readonly object pairingGate = new();
 
     private readonly IncomingFiles files;
+    private readonly OutgoingFiles outgoing;
     private readonly InputQueue input;
     private readonly ClipExchange clips;
     private volatile bool isSharingClips;
@@ -49,6 +51,7 @@ internal sealed class LinkSession : IDisposable
         this.handler = handler;
         stream = new SslStream(client.GetStream(), leaveInnerStreamOpen: false);
         files = new IncomingFiles(SendAsync);
+        outgoing = new OutgoingFiles(SendAsync);
         input = new InputQueue(SendAsync);
         clips = new ClipExchange(QueueInput, handler.ClipReceived);
         watchdog = new Timer(_ => CloseIfSilent(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
@@ -68,6 +71,7 @@ internal sealed class LinkSession : IDisposable
     public void Close()
     {
         files.Close();
+        outgoing.Close();
         try { closed.Cancel(); } catch (ObjectDisposedException) { }
         client.Close();
     }
@@ -78,6 +82,13 @@ internal sealed class LinkSession : IDisposable
         Close();
         stream.Dispose();
     }
+
+    public void OfferFiles(IReadOnlyList<string> paths, Action<string> report)
+    {
+        if (IsReady()) { outgoing.Add(paths, report); }
+    }
+
+    public void DropFiles() => outgoing.Drop();
 
     public void OfferClip(Clip clip)
     {
@@ -276,6 +287,12 @@ internal sealed class LinkSession : IDisposable
                 break;
             case FrameType.ReadFailed:
                 files.ReceiveFailure(frame);
+                break;
+            case FrameType.Read:
+                outgoing.Read(frame);
+                break;
+            case FrameType.OfferDone:
+                outgoing.Finish(frame.Expect(4).UInt32At(0));
                 break;
             case FrameType.Capture:
                 frame.Expect(0);

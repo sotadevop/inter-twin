@@ -1,4 +1,4 @@
-# InterTwin protocol, version 6
+# InterTwin protocol, version 7
 
 The Windows PC listens on TCP port 47800. The Mac connects to it. Everything travels
 inside TLS 1.2 or newer, with a self-signed certificate that the Windows app creates

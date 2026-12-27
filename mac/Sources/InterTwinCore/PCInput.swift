@@ -30,7 +30,8 @@ public struct PCPosition: Equatable, Sendable {
 /// What the mouse and keyboard of the PC do.
 public enum PCInput: Equatable, Sendable {
     /// The Windows pointer pushes against the outer edge of a screen.
-    case edge(PCPosition, CGVector)
+    /// `withFiles` is true if the person drags files against it.
+    case edge(PCPosition, CGVector, withFiles: Bool)
     /// The PC's own mouse moved the pointer while the Mac steers it.
     case moved(PCPosition)
     // These only arrive while the PC steers the Mac.
@@ -52,7 +53,7 @@ public enum PCInput: Equatable, Sendable {
         func vector() throws -> CGVector { CGVector(dx: CGFloat(try number()) / 16, dy: CGFloat(try number()) / 16) }
 
         switch frame.type {
-        case .edge: self = .edge(try position(), try vector())
+        case .edge, .dragEdge: self = .edge(try position(), try vector(), withFiles: frame.type == .dragEdge)
         case .moved: self = .moved(try position())
         case .move: self = .move(try vector())
         case .button:

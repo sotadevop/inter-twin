@@ -28,6 +28,10 @@ public enum LinkEvent: Sendable {
     case read(ReadRequest)
     /// Windows doesn't need the files of this offer any more.
     case offerDone(UInt32)
+    /// The person holds these files, and they come from Windows.
+    case offered(RemoteOffer)
+    /// Windows has nothing to offer after all.
+    case offerCancelled
     /// Something was copied on Windows.
     case clip(Clip)
     case ended(String)
@@ -48,6 +52,10 @@ public final class Link {
 
     private var reader = FrameReader()
     private var clips = ClipExchange()
+    private var collector = OfferCollector()
+    private lazy var incoming = IncomingFiles { [weak self] frame in
+        DispatchQueue.main.async { self?.send(frame) }
+    }
     private var commitment: Data?
     private var macNonce: Data?
     private var isCodeShown = false
@@ -136,6 +144,7 @@ public final class Link {
         hasEnded = true
         timer?.invalidate()
         connection.cancel()
+        incoming.close()
         onEvent(.ended(reason))
     }
 
@@ -235,6 +244,15 @@ public final class Link {
         case .offerDone where isReady:
             var reader = PayloadReader(try frame.expect(size: 4).payload)
             onEvent(.offerDone(try reader.uint32()))
+        case .offerItem where isReady:
+            try collector.add(frame)
+        case .offerEnd where isReady:
+            onEvent(.offered(try collector.complete(frame, files: incoming)))
+        case .offerCancel where isReady:
+            _ = try frame.expect(size: 4)
+            onEvent(.offerCancelled)
+        case .data where isReady, .readFailed where isReady:
+            try incoming.receive(frame)
         case .clipOffer where isReady, .clipRead where isReady, .clipData where isReady:
             let (answer, clip) = try clips.handle(frame)
             if let answer { send(answer) }

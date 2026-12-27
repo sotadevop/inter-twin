@@ -21,13 +21,24 @@ public sealed class LocalPointer(Action<Frame> send)
     /// <summary>True while the Mac steers the Windows pointer.</summary>
     public bool IsMacHere { get; set; }
     public bool IsCaptured { get; private set; }
+    /// <summary>Called when something is dragged against the edge, with the place and the push as in "edge".</summary>
+    public Action<byte[]>? DraggedToEdge { get; set; }
+    /// <summary>Called before the Mac hears of it.</summary>
+    public Action? LeftReleased { get; set; }
 
-    public void Capture()
+    /// <param name="withFiles">The person is dragging files, as far as we know.</param>
+    /// <returns>True if the button is still held, so the files come along.</returns>
+    public bool Capture(bool withFiles = false)
     {
+        bool carries = withFiles && IsDragging;
         IsCaptured = true;
         restX = restY = 0;
         held.Clear();
+        if (carries) { held.Add(0); } // so the Mac hears when it's let go
+        return carries;
     }
+
+    private bool IsDragging => held.Count == 1 && held.Contains(0);
 
     public void EndCapture() => IsCaptured = false;
 
@@ -55,11 +66,12 @@ public sealed class LocalPointer(Action<Frame> send)
         {
             if (IsMacHere) { send(PositionFrame(FrameType.Moved, x, y)); }
         }
-        else if (held.Count == 0) // dragging a window against the edge stays on Windows
+        else if (held.Count == 0 || IsDragging)
         {
             byte[] payload = PositionFrame(FrameType.Edge, fromX, fromY).Payload
                 .Concat(MoveFrame(Whole((x - fromX) / scale * Steps), Whole((y - fromY) / scale * Steps)).Payload).ToArray();
-            send(new Frame(FrameType.Edge, payload));
+            // Dragging a window or a selection against the edge stays on Windows. Files can go on.
+            if (IsDragging) { DraggedToEdge?.Invoke(payload); } else { send(new Frame(FrameType.Edge, payload)); }
         }
         return false;
     }
@@ -67,6 +79,7 @@ public sealed class LocalPointer(Action<Frame> send)
     /// <returns>True if Windows must ignore the button.</returns>
     public bool Button(int button, bool down)
     {
+        if (button == 0 && !down) { LeftReleased?.Invoke(); }
         if (!IsCaptured)
         {
             if (down) { held.Add(button); } else { held.Remove(button); }

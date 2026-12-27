@@ -22,7 +22,7 @@ public sealed class LocalInputTests : IDisposable
 
     public LocalInputTests()
     {
-        local = new LocalInput(sent.Enqueue);
+        local = new LocalInput(sent.Enqueue, _ => { }, () => { });
         local.Watch(Displays.List());
         Thread.Sleep(200);
     }
