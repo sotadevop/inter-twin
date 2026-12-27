@@ -29,11 +29,7 @@ public sealed class FileDraggerTests : IDisposable
         Thread thread = new(() =>
         {
             // Must be created here: a window made on the test's own thread would make "await" wait forever.
-            target = new Form
-            {
-                AllowDrop = true, TopMost = true, FormBorderStyle = FormBorderStyle.None,
-                StartPosition = FormStartPosition.Manual, Bounds = new Rectangle(300, 300, 300, 300),
-            };
+            target = new Target { AllowDrop = true, Bounds = new Rectangle(300, 300, 300, 300) };
             target.DragEnter += (_, e) =>
             {
                 e.Effect = DragDropEffects.Copy;
@@ -130,6 +126,9 @@ public sealed class FileDraggerTests : IDisposable
         Assert.Same(task, await Task.WhenAny(task, Task.Delay(Limit)));
         return await task;
     }
+
+    /// <summary>Windows silently keeps ordinary windows of a program in the background from going on top.</summary>
+    private sealed class Target : OverlayWindow { }
 
     private sealed class NoFiles : IRemoteFiles
     {
