@@ -1,7 +1,7 @@
 name: Release
 
 # Started by hand: Actions > Release > Run workflow. Tests everything first, then publishes the
-# Windows app with the version from windows/Directory.Build.props.
+# apps for Windows and the Mac with the version from windows/Directory.Build.props.
 on:
   workflow_dispatch:
 
@@ -12,8 +12,37 @@ jobs:
   test:
     uses: ./.github/workflows/build.yml
 
+  # Always signed with the same key, so that macOS keeps InterTwin's permissions after an update.
+  mac-app:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Get the signing key ready
+        env:
+          INTERTWIN_SIGNING_KEY: ${{ secrets.INTERTWIN_SIGNING_KEY }}
+        run: .github/use-signing-key.sh
+      - run: mac/make-app.sh
+      - run: mac/make-dmg.sh
+      - name: Check the disk image the way SotaHub does
+        run: |
+          disk="$RUNNER_TEMP/image"
+          hdiutil attach -quiet -nobrowse -readonly -mountpoint "$disk" mac/build/InterTwin.dmg
+          [[ "$(ls "$disk")" == "InterTwin.app" ]]
+          codesign --verify --deep --strict --all-architectures "$disk/InterTwin.app"
+          codesign -d -r- "$disk/InterTwin.app" 2>/dev/null | grep "certificate leaf"
+          strings "$disk/InterTwin.app/Contents/MacOS/InterTwin" > "$RUNNER_TEMP/text"
+          if grep -iE '/users/|icloud|claude\.ai' "$RUNNER_TEMP/text" | grep -v '/Users/runner/'; then exit 1; fi
+          hdiutil detach -quiet "$disk"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: InterTwin-Mac
+          if-no-files-found: error
+          path: mac/build/InterTwin.dmg
+
   publish:
-    needs: test
+    needs: [test, mac-app]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -31,15 +60,19 @@ jobs:
         with:
           name: InterTwin-Windows
           path: release
-      - name: Check that it's only the exe, without personal data
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: InterTwin-Mac
+          path: release
+      - name: Check that it's only the two apps, without personal data
         run: |
-          [[ "$(ls release)" == "InterTwin.exe" ]]
-          sha256sum release/InterTwin.exe
+          [[ "$(ls release | xargs)" == "InterTwin.dmg InterTwin.exe" ]]
+          sha256sum release/*
           { strings release/InterTwin.exe; strings -el release/InterTwin.exe; } > /tmp/text
           ! grep -iE '[\\/]users[\\/]|icloud|claude\.ai' /tmp/text
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v$VERSION" release/InterTwin.exe --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          gh release create "v$VERSION" release/InterTwin.exe release/InterTwin.dmg --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "InterTwin $VERSION" --notes-file "release-notes/v$VERSION.md"

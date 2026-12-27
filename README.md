@@ -42,8 +42,12 @@ Each computer reads its own keys only while its pointer is on the other one.
 **Windows:** open `InterTwin.exe`. The first time, Windows asks whether it may use the
 network. Allow **private** networks only.
 
-**Mac:** needs Xcode or Apple's command line developer tools. Once per Mac, create a signing
-certificate, so that macOS recognises InterTwin after an update. Then build and install the app:
+**Mac:** install `InterTwin.dmg` from the latest release, best with SotaHub, which also updates it.
+Apple hasn't checked the app. If you install it by hand, macOS blocks the first start until you
+click **Open Anyway** in System Settings > Privacy & Security.
+
+To build it yourself you need Xcode or Apple's command line developer tools. Once per Mac, create a
+signing certificate, so that macOS recognises InterTwin after an update. Then build and install it:
 
     mac/make-identity.sh
     mac/make-app.sh --install

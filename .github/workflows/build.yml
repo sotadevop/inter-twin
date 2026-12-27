@@ -72,7 +72,7 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple: -s -k ci ci.keychain >/dev/null
           ./make-app.sh
           first=$(codesign -d -r- build/InterTwin.app 2>/dev/null)
-          sed -i '' 's/<string>4</<string>5</' Info.plist
+          sed -i '' 's/<string>5</<string>6</' Info.plist
           ./make-app.sh
           second=$(codesign -d -r- build/InterTwin.app 2>/dev/null)
           echo "$first"
@@ -81,3 +81,9 @@ jobs:
           hdiutil attach -quiet -nobrowse -mountpoint "$RUNNER_TEMP/image" build/InterTwin.dmg
           codesign --verify --strict "$RUNNER_TEMP/image/InterTwin.app"
           hdiutil detach -quiet "$RUNNER_TEMP/image"
+      # The same steps as in release.yml, with a key that nobody keeps.
+      - name: Check that a release can be signed
+        run: |
+          INTERTWIN_SIGNING_KEY=$(mac/make-identity.sh --for-github) .github/use-signing-key.sh
+          mac/make-app.sh
+          codesign -d -r- mac/build/InterTwin.app 2>/dev/null | grep "certificate leaf"
