@@ -240,6 +240,8 @@ public sealed class LinkTests : IDisposable
         public void Button(int button, bool down) { }
         public void Scroll(int dx, int dy) { }
         public void Leave() { }
+        public void Capture() { }
+        public void EndCapture(int screen, ushort x, ushort y) { }
         public TaskCompletionSource<FileOffer> Offer { get; } = new();
         public void BeginFileDrag(FileOffer offer) => Offer.TrySetResult(offer);
         public void DropFiles(uint offer) { }

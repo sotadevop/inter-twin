@@ -27,10 +27,7 @@ jobs:
         with:
           name: InterTwin-Windows
           if-no-files-found: error
-          path: |
-            windows/App/bin/Release/net48/*.exe
-            windows/App/bin/Release/net48/*.dll
-            windows/App/bin/Release/net48/*.config
+          path: windows/App/bin/Release/net48/InterTwin.exe
 
   mac:
     runs-on: macos-latest

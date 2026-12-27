@@ -9,6 +9,7 @@ public enum FrameType : byte
     Hello = 1, Commit = 2, Nonce = 3, Reveal = 4, Confirm = 5, Token = 6, Welcome = 7, Reject = 8, Ping = 9,
     Screens = 19, Enter = 20, Point = 21, Button = 22, Scroll = 23, Leave = 24, Key = 25, Text = 26,
     OfferItem = 30, OfferEnd = 31, Drop = 32, OfferCancel = 33, OfferDone = 34, Read = 35, Data = 36, ReadFailed = 37,
+    Edge = 40, Moved = 41, Move = 42, Back = 43, Capture = 44, Release = 45,
 }
 
 public enum RejectReason : byte { Version = 1, UnknownMac = 2, PairingClosed = 3, Declined = 4 }
@@ -16,7 +17,7 @@ public enum RejectReason : byte { Version = 1, UnknownMac = 2, PairingClosed = 3
 /// <summary>One message of the protocol described in protocol/README.md.</summary>
 public sealed class Frame
 {
-    public const byte ProtocolVersion = 3;
+    public const byte ProtocolVersion = 4;
     public const int MaxPayload = 65535;
     private const int HeaderSize = 3;
 
@@ -34,6 +35,7 @@ public sealed class Frame
     public uint UInt32At(int offset) => ((uint)UInt16At(offset) << 16) | UInt16At(offset + 2);
     public short Int16At(int offset) => (short)UInt16At(offset);
 
+    public static byte[] Bytes(ushort value) => new[] { (byte)(value >> 8), (byte)value };
     public static byte[] Bytes(uint value) => new[] { (byte)(value >> 24), (byte)(value >> 16), (byte)(value >> 8), (byte)value };
 
     /// <summary>Throws unless the payload has exactly this size, so later reads can't run past the end.</summary>

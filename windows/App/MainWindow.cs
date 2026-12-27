@@ -19,6 +19,7 @@ internal sealed class MainWindow : Form, ILinkHandler
 
     private readonly InputController input = new();
     private readonly FileDragger dragger;
+    private readonly LocalInput local;
     private readonly Label address = new();
     private readonly Label status = new();
     private readonly Label code = new();
@@ -31,6 +32,7 @@ internal sealed class MainWindow : Form, ILinkHandler
     public MainWindow()
     {
         dragger = new FileDragger(input, text => OnWindow(() => status.Text = text));
+        local = new LocalInput(frame => server?.SendInput(frame));
         Text = "InterTwin";
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
@@ -63,6 +65,7 @@ internal sealed class MainWindow : Form, ILinkHandler
         ShowQuestion(false);
 
         SystemEvents.DisplaySettingsChanged += OnDisplaysChanged;
+        SystemEvents.SessionSwitch += OnSessionSwitch;
         Controls.AddRange(new Control[] { address, status, code, pair, match, reject });
     }
 
@@ -101,19 +104,39 @@ internal sealed class MainWindow : Form, ILinkHandler
 
     public void Disconnected()
     {
+        local.Stop(); // first of all, give the mouse back
         dragger.CancelAny();
         input.Release();
         OnWindow(() => status.Text = "Not connected.");
     }
 
-    IReadOnlyList<ScreenInfo> ILinkHandler.Screens() => input.RefreshScreens();
-    void ILinkHandler.Enter() => input.Enter();
+    /// <summary>Runs right after the link is ready, and again whenever a monitor changes.</summary>
+    IReadOnlyList<ScreenInfo> ILinkHandler.Screens()
+    {
+        IReadOnlyList<ScreenInfo> screens = input.RefreshScreens();
+        local.Watch(screens);
+        return screens;
+    }
+
+    void ILinkHandler.Enter()
+    {
+        input.Enter();
+        local.SetMacHere(true);
+    }
+
+    void ILinkHandler.Leave()
+    {
+        local.SetMacHere(false);
+        input.Release();
+    }
+
+    void ILinkHandler.Capture() => local.Capture();
+    void ILinkHandler.EndCapture(int screen, ushort x, ushort y) => local.EndCapture(() => input.Place(screen, x, y));
     void ILinkHandler.Point(int screen, ushort x, ushort y) => input.Point(screen, x, y);
     void ILinkHandler.Button(int button, bool down) => input.Button(button, down);
     void ILinkHandler.Scroll(int dx, int dy) => input.Scroll(dx, dy);
     void ILinkHandler.Key(ushort code, bool isExtended, bool down) => input.Key(code, isExtended, down);
     void ILinkHandler.Text(string text) => input.Text(text);
-    void ILinkHandler.Leave() => input.Release();
     void ILinkHandler.BeginFileDrag(FileOffer offer) => dragger.Begin(offer);
     void ILinkHandler.DropFiles(uint offer) => dragger.Drop(offer);
     void ILinkHandler.CancelFileDrag(uint offer) => dragger.Cancel(offer);
@@ -129,12 +152,17 @@ internal sealed class MainWindow : Form, ILinkHandler
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         SystemEvents.DisplaySettingsChanged -= OnDisplaysChanged;
+        SystemEvents.SessionSwitch -= OnSessionSwitch;
+        local.Dispose();
         dragger.Dispose();
         input.Release();
         base.OnFormClosing(e);
     }
 
     private void OnDisplaysChanged(object sender, EventArgs e) => server?.ScreensChanged();
+
+    /// <summary>On the lock screen, mouse and keyboard have to work here.</summary>
+    private void OnSessionSwitch(object sender, SessionSwitchEventArgs e) => local.TakeBack();
 
     private void Style(Button button, string text, int left)
     {

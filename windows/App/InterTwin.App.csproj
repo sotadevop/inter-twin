@@ -9,7 +9,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../Core/InterTwin.Core.csproj" />
+    <!-- Compiled in instead of referenced, so the whole app is a single InterTwin.exe. -->
+    <Compile Include="../Core/**/*.cs" Exclude="../Core/bin/**;../Core/obj/**" LinkBase="Core" />
     <Reference Include="System.Security" />
   </ItemGroup>
 </Project>

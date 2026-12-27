@@ -39,6 +39,10 @@ public interface ILinkHandler
     void BeginFileDrag(FileOffer offer);
     void DropFiles(uint offer);
     void CancelFileDrag(uint offer);
+    /// <summary>The mouse and keyboard of this PC steer the Mac now, so Windows itself must ignore them.</summary>
+    void Capture();
+    /// <summary>They belong to Windows again, and the pointer continues at this position.</summary>
+    void EndCapture(int screen, ushort x, ushort y);
     /// <summary>The pointer is back on the Mac, so every key and button must be let go.</summary>
     void Leave();
 }
@@ -88,6 +92,14 @@ public sealed class LinkServer : IDisposable
         LinkSession? session;
         lock (gate) { session = active; }
         if (session != null) { _ = session.TrySendScreensAsync(); }
+    }
+
+    /// <summary>Sends input of this PC to the Mac. Returns at once, and keeps the order.</summary>
+    public void SendInput(Frame frame)
+    {
+        LinkSession? session;
+        lock (gate) { session = active; }
+        session?.QueueInput(frame);
     }
 
     /// <summary>Each click allows one pairing attempt.</summary>

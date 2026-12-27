@@ -28,6 +28,7 @@ internal sealed class LinkSession : IDisposable
     private readonly object pairingGate = new();
 
     private readonly IncomingFiles files;
+    private readonly InputQueue input;
 
     private long lastHeard = DateTime.UtcNow.Ticks;
     private Guid mac;
@@ -46,6 +47,7 @@ internal sealed class LinkSession : IDisposable
         this.handler = handler;
         stream = new SslStream(client.GetStream(), leaveInnerStreamOpen: false);
         files = new IncomingFiles(SendAsync);
+        input = new InputQueue(SendAsync);
         watchdog = new Timer(_ => CloseIfSilent(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
     }
 
@@ -72,6 +74,12 @@ internal sealed class LinkSession : IDisposable
         watchdog.Dispose();
         Close();
         stream.Dispose();
+    }
+
+    /// <summary>Nothing is sent before the Mac is trusted and connected.</summary>
+    public void QueueInput(Frame frame)
+    {
+        if (IsReady()) { input.Add(frame); }
     }
 
     private void CloseIfSilent()
@@ -259,6 +267,14 @@ internal sealed class LinkSession : IDisposable
                 break;
             case FrameType.ReadFailed:
                 files.ReceiveFailure(frame);
+                break;
+            case FrameType.Capture:
+                frame.Expect(0);
+                handler.Capture();
+                break;
+            case FrameType.Release:
+                frame.Expect(5);
+                handler.EndCapture(frame.Payload[0], frame.UInt16At(1), frame.UInt16At(3));
                 break;
             case FrameType.Leave:
                 frame.Expect(0);
