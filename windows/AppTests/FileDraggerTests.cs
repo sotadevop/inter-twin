@@ -90,7 +90,18 @@ public sealed class FileDraggerTests : IDisposable
     private async Task MoveToTargetAsync()
     {
         await Task.Delay(300);
-        target!.Invoke(new Action(() => OverlayWindow.PutOnTop(target)));
+        target!.Invoke(new Action(() =>
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                bool done = OverlayWindow.PutOnTop(target);
+                int error = System.Runtime.InteropServices.Marshal.GetLastWin32Error();
+                report += $"[{done} {error} {Style(target.Handle)}]";
+                Thread.Sleep(20);
+                report += $"[{Style(target.Handle)}]";
+            }
+            report += $"[front {Describe(GetForegroundWindow())}]";
+        }));
         for (int step = 0; step < 100 && !hovered.Task.IsCompleted; step++)
         {
             PointAt(440 + step % 10, 450); // keeps moving, like a real hand
@@ -116,6 +127,9 @@ public sealed class FileDraggerTests : IDisposable
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool GetWindowRect(IntPtr window, out Rectangle area);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
 
     private static string Describe(IntPtr window)
     {
