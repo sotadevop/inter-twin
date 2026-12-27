@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.sotadevop.intertwin</string>
+	<key>CFBundleName</key>
+	<string>InterTwin</string>
+	<key>CFBundleExecutable</key>
+	<string>InterTwin</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.4.0</string>
+	<key>CFBundleVersion</key>
+	<string>4</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>13.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>InterTwin connects to your own Windows PC on this network.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>InterTwin reads the files that you drag over to Windows.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>InterTwin reads the files that you drag over to Windows.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>InterTwin reads the files that you drag over to Windows.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>InterTwin reads the files that you drag over to Windows.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>InterTwin reads the files that you drag over to Windows.</string>
+</dict>
+</plist>

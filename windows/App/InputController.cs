@@ -62,6 +62,17 @@ internal sealed class InputController
         }
     }
 
+    /// <summary>Puts the pointer there, even though the Mac isn't steering it.</summary>
+    public void Place(int screen, ushort x, ushort y)
+    {
+        lock (gate)
+        {
+            if (screen >= screens.Count) { return; }
+            (int pixelX, int pixelY) = screens[screen].PixelAt(x, y);
+            MoveTo(pixelX, pixelY);
+        }
+    }
+
     private static void MoveTo(int x, int y)
     {
         // SendInput wants positions as 0 to 65535 across all monitors together.

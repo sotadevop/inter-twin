@@ -112,7 +112,7 @@ final class DeskTests: XCTestCase {
 
     func testStopsWhereNoScreenStands() throws {
         var pointer = try pointer(on: "ext", at: CGPoint(x: 0, y: -500))
-        XCTAssertEqual(pointer.move(by: CGVector(dx: -5000, dy: 0), staysOnPC: false), .onPC(.point(screen: 0, x: 0, y: 35227)))
+        XCTAssertEqual(pointer.move(by: CGVector(dx: -5000, dy: 0), staysOnPC: false), .onPC(.point(PCPosition(screen: 0, x: 0, y: 35227))))
     }
 
     func testMovesBetweenWindowsScreensTheWayTheyStand() throws {

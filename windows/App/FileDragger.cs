@@ -168,40 +168,8 @@ internal sealed class FileDragger : IDisposable
         public volatile bool IsCancelled;
     }
 
-    private sealed class CarrierWindow : Form
+    private sealed class CarrierWindow : OverlayWindow
     {
-        private const int Side = 24;
-        private const int NoActivate = 0x08000000; // WS_EX_NOACTIVATE
-        private const int ToolWindow = 0x00000080; // WS_EX_TOOLWINDOW: not in the task switcher
-
-        public CarrierWindow()
-        {
-            FormBorderStyle = FormBorderStyle.None;
-            StartPosition = FormStartPosition.Manual;
-            ShowInTaskbar = false;
-            TopMost = true;
-            Opacity = 0.01;
-        }
-
-        protected override bool ShowWithoutActivation => true;
-
-        protected override CreateParams CreateParams
-        {
-            get
-            {
-                CreateParams parameters = base.CreateParams;
-                parameters.ExStyle |= NoActivate | ToolWindow;
-                return parameters;
-            }
-        }
-
         public void MoveAway() => Location = new Point(-32000, -32000);
-
-        public void ShowAt(Point center)
-        {
-            Bounds = new Rectangle(center.X - Side / 2, center.Y - Side / 2, Side, Side);
-            Show();
-            BringToFront();
-        }
     }
 }

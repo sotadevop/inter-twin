@@ -58,6 +58,16 @@ internal sealed class Handler : ILinkHandler
     public void Button(int button, bool down) { }
     public void Scroll(int dx, int dy) { }
     public void Leave() { }
+    // Plays the mouse and keyboard of the PC, so the Mac test sees real messages.
+    public void Capture()
+    {
+        LocalPointer pointer = new(frame => Server?.SendInput(frame));
+        pointer.Capture();
+        pointer.Moved(10, -2, 0, 0);
+        pointer.Button(0, down: true);
+        new LocalKeys(frame => Server?.SendInput(frame)).Key(0x1E, false, down: true, isCaptured: true, () => "");
+    }
+    public void EndCapture(int screen, ushort x, ushort y) => Report($"released {screen} {x} {y}");
 
     // Plays Explorer: reads everything after the drop, and reports a checksum.
     private FileOffer? held;

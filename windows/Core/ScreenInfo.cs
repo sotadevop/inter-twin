@@ -23,6 +23,15 @@ public sealed class ScreenInfo(string id, string label, int x, int y, int width,
     public (int X, int Y) PixelAt(ushort x, ushort y) =>
         (X + (int)Math.Round(x / 65535.0 * (Width - 1)), Y + (int)Math.Round(y / 65535.0 * (Height - 1)));
 
+    public bool Contains(int x, int y) => x >= X && x < X + Width && y >= Y && y < Y + Height;
+
+    /// <summary>The opposite of <see cref="PixelAt"/>.</summary>
+    public (ushort X, ushort Y) PositionOf(int pixelX, int pixelY) =>
+        (Share(pixelX - X, Width), Share(pixelY - Y, Height));
+
+    private static ushort Share(int offset, int length) =>
+        (ushort)Math.Round(Math.Min(Math.Max(offset / (length - 1.0), 0), 1) * 65535);
+
     public static Frame Encode(IReadOnlyList<ScreenInfo> screens)
     {
         List<byte> bytes = new() { (byte)screens.Count };

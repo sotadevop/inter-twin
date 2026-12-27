@@ -27,7 +27,7 @@ final class CoreTests: XCTestCase {
 
     func testFramesMatchTheSharedVectors() throws {
         XCTAssertEqual(Frame.scroll(16, -24).encoded(), try bytes("scrollFrame"))
-        XCTAssertEqual(Frame.point(screen: 1, x: 0x8000, y: 0xffff).encoded(), try bytes("pointFrame"))
+        XCTAssertEqual(Frame.point(PCPosition(screen: 1, x: 0x8000, y: 0xffff)).encoded(), try bytes("pointFrame"))
         XCTAssertEqual(Frame.text("@\u{20AC}").encoded(), try bytes("textFrame"))
     }
 
@@ -49,7 +49,7 @@ final class CoreTests: XCTestCase {
             reader.append(Data([byte]))
             while let frame = try reader.next() { frames.append(frame) }
         }
-        XCTAssertEqual(frames, [Frame.scroll(16, -24), Frame.point(screen: 1, x: 0x8000, y: 0xffff)])
+        XCTAssertEqual(frames, [Frame.scroll(16, -24), Frame.point(PCPosition(screen: 1, x: 0x8000, y: 0xffff))])
     }
 
     func testSettingsFromTheFirstVersionStillOpen() throws {

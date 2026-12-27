@@ -23,14 +23,20 @@ jobs:
       - run: dotnet test windows/Tests
       - run: dotnet test windows/AppTests --blame-hang-timeout 60s
       - run: dotnet build windows/App -c Release
+      - name: Check that InterTwin.exe starts without any other files
+        run: |
+          $folder = New-Item -ItemType Directory "$env:RUNNER_TEMP/alone"
+          Copy-Item windows/App/bin/Release/net48/InterTwin.exe $folder
+          $app = Start-Process "$folder/InterTwin.exe" -PassThru
+          Start-Sleep 5
+          $app.Refresh()
+          if ($app.HasExited -or $app.MainWindowTitle -ne "InterTwin") { throw "InterTwin didn't start: '$($app.MainWindowTitle)'" }
+          $app.Kill()
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: InterTwin-Windows
           if-no-files-found: error
-          path: |
-            windows/App/bin/Release/net48/*.exe
-            windows/App/bin/Release/net48/*.dll
-            windows/App/bin/Release/net48/*.config
+          path: windows/App/bin/Release/net48/InterTwin.exe
 
   mac:
     runs-on: macos-latest
@@ -52,3 +58,24 @@ jobs:
           trap 'kill $server' EXIT
           for _ in $(seq 20); do nc -z 127.0.0.1 "$INTERTWIN_TEST_PORT" && break; sleep 0.5; done
           swift test --package-path mac
+      # Uses a throwaway keychain. Two builds must count as the same app, or macOS would forget its permissions.
+      - name: Build the app and check its signature
+        working-directory: mac
+        run: |
+          security create-keychain -p ci ci.keychain
+          security default-keychain -s ci.keychain
+          security unlock-keychain -p ci ci.keychain
+          security list-keychains -s ci.keychain
+          ./make-identity.sh
+          security set-key-partition-list -S apple-tool:,apple: -s -k ci ci.keychain >/dev/null
+          ./make-app.sh
+          first=$(codesign -d -r- build/InterTwin.app 2>/dev/null)
+          sed -i '' 's/<string>4</<string>5</' Info.plist
+          ./make-app.sh
+          second=$(codesign -d -r- build/InterTwin.app 2>/dev/null)
+          echo "$first"
+          [[ "$first" == "$second" && "$first" == *"certificate leaf"* ]]
+          ./make-dmg.sh
+          hdiutil attach -quiet -nobrowse -mountpoint "$RUNNER_TEMP/image" build/InterTwin.dmg
+          codesign --verify --strict "$RUNNER_TEMP/image/InterTwin.app"
+          hdiutil detach -quiet "$RUNNER_TEMP/image"

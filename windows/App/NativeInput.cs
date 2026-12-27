@@ -19,6 +19,9 @@ internal static class NativeInput
     public const uint AllScreens = 0x4000;
     public const uint Absolute = 0x8000;
 
+    /// <summary>Marks InterTwin's own events ("ITwn"), so it doesn't mistake them for the person's.</summary>
+    public static readonly IntPtr Signature = (IntPtr)0x4954776E;
+
     private const uint MouseType = 0;
     private const uint KeyboardType = 1;
     private const uint ExtendedKey = 0x1;
@@ -27,7 +30,7 @@ internal static class NativeInput
     private const uint ScanCode = 0x8;
 
     public static void Mouse(uint flags, int x = 0, int y = 0, int data = 0) =>
-        Send(new Input { Type = MouseType, Data = { Mouse = new MouseInput { X = x, Y = y, Data = data, Flags = flags } } });
+        Send(new Input { Type = MouseType, Data = { Mouse = new MouseInput { X = x, Y = y, Data = data, Flags = flags, ExtraInfo = Signature } } });
 
     public static void Key(ushort code, bool isExtended, bool down) =>
         Send(Keyboard(code, ScanCode | (isExtended ? ExtendedKey : 0) | (down ? 0 : KeyUp)));
@@ -36,7 +39,7 @@ internal static class NativeInput
         Send(text.SelectMany(unit => new[] { Keyboard(unit, Unicode), Keyboard(unit, Unicode | KeyUp) }).ToArray());
 
     private static Input Keyboard(ushort code, uint flags) =>
-        new() { Type = KeyboardType, Data = { Keyboard = new KeyboardInput { Code = code, Flags = flags } } };
+        new() { Type = KeyboardType, Data = { Keyboard = new KeyboardInput { Code = code, Flags = flags, ExtraInfo = Signature } } };
 
     private static void Send(params Input[] inputs) => SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(Input)));
 

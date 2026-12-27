@@ -16,7 +16,7 @@ public struct KeyTranslator {
         static let shortcuts = leftControl | rightControl | leftCommand | rightCommand
     }
 
-    private struct Key: Hashable {
+    struct Key: Hashable {
         let code: UInt16
         let isExtended: Bool
         init(_ code: UInt16, extended: Bool = false) { (self.code, isExtended) = (code, extended) }
@@ -33,7 +33,7 @@ public struct KeyTranslator {
         56: (Bit.leftShift, Key(0x2A)), 60: (Bit.rightShift, Key(0x36)),
     ]
 
-    private static let keys: [UInt16: Key] = {
+    static let keys: [UInt16: Key] = {
         let plain: [UInt16: UInt16] = [
             // Letters
             0: 0x1E, 1: 0x1F, 2: 0x20, 3: 0x21, 4: 0x23, 5: 0x22, 6: 0x2C, 7: 0x2D, 8: 0x2E, 9: 0x2F, 11: 0x30,

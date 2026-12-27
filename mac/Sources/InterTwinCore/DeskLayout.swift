@@ -142,6 +142,8 @@ public struct DeskLayout: Equatable, Sendable {
         return screens.filter(\.isMac).min { distance($0) < distance($1) }
     }
 
+    func pcScreen(_ index: UInt8) -> DeskScreen? { screens.first { $0.owner == .pc(Int(index)) } }
+
     /// Finds the screen next door when a movement leaves `source`, or nil if there is none.
     func neighbour(of source: DeskScreen, towards target: CGPoint) -> (screen: DeskScreen, point: CGPoint)? {
         guard !source.frame.contains(target) else { return nil }

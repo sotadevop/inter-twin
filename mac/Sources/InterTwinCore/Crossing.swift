@@ -68,13 +68,15 @@ public struct RemotePointer {
     }
 
     /// Where the pointer is, as a message to Windows.
-    public var frame: Frame {
-        guard case .pc(let index) = screen.owner else { preconditionFailure("the remote pointer is on a Mac screen") }
-        func share(_ value: CGFloat, _ start: CGFloat, _ length: CGFloat) -> UInt16 {
-            UInt16((min(max((value - start) / (length - 1), 0), 1) * 65535).rounded())
-        }
-        return .point(screen: UInt8(index), x: share(point.x, screen.frame.minX, screen.frame.width),
-                      y: share(point.y, screen.frame.minY, screen.frame.height))
+    public var frame: Frame { .point(position) }
+    public var position: PCPosition { PCPosition(point, on: screen) }
+
+    /// The PC's own mouse moved the pointer too.
+    public mutating func moved(to position: PCPosition) {
+        guard let screen = layout.pcScreen(position.screen) else { return }
+        self.screen = screen
+        point = position.point(on: screen)
+        push = 0
     }
 
     /// - Parameter staysOnPC: true while a button is held, so that dragging a window can't end on the Mac

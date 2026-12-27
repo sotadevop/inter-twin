@@ -3,16 +3,18 @@
 Use a Mac and a Windows PC side by side as if they were one computer. Push the pointer
 over the edge of a Mac screen and it continues on the Windows screen that stands there.
 
-## What works in version 0.3
+## What works in version 0.4
 
 - The Mac's trackpad and keyboard steer Windows while the pointer is there.
+- **The way back:** the mouse and keyboard of the PC steer the Mac too. Push the Windows pointer
+  over an edge where a Mac screen stands. This needs a permission, see below.
 - **Screen placement:** drag the screens in the Mac window to where they stand on your desk.
 - An optional protection for the menu bar: cross only after a short push at the top edge.
 - **Files:** drag files or folders over the edge, keep holding, and drop them into any Explorer
   folder. They are copied, so the originals stay on the Mac. Escape or going back cancels.
 - Pairing with a 6-digit code, then an encrypted connection.
 
-Not there yet: dragging files from Windows to the Mac, and steering the Mac from Windows.
+Not there yet: dragging files from Windows to the Mac.
 
 ## Keyboard
 
@@ -25,16 +27,33 @@ Not there yet: dragging files from Windows to the Mac, and steering the Mac from
 | Option + any other key  | Alt, such as Alt-F4                             |
 | Command-Tab             | stays on the Mac and brings the pointer back    |
 
-InterTwin reads keys only while the pointer is on Windows.
+| On Windows              | On the Mac                                      |
+|-------------------------|-------------------------------------------------|
+| Ctrl (left)             | Command, so Ctrl-C still copies                 |
+| Ctrl (right), Windows   | Control                                         |
+| Alt                     | Option                                          |
+| AltGr + a key           | types the Windows symbol, such as @             |
+| Alt-Tab                 | stays on Windows and brings the pointer back    |
+
+Each computer reads its own keys only while its pointer is on the other one.
 
 ## Start it
 
 **Windows:** open `InterTwin.exe`. The first time, Windows asks whether it may use the
 network. Allow **private** networks only.
 
-**Mac:** needs Xcode or Apple's command line developer tools.
+**Mac:** needs Xcode or Apple's command line developer tools. Once per Mac, create a signing
+certificate, so that macOS recognises InterTwin after an update. Then build and install the app:
 
-    swift run --package-path mac InterTwin
+    mac/make-identity.sh
+    mac/make-app.sh --install
+
+The app is then in the Applications folder of your account. For a quick try without installing,
+`swift run --package-path mac InterTwin` works too, but then Windows can't steer the Mac.
+
+macOS asks whether InterTwin may use the local network. To steer the Mac from Windows, click
+**Allow...** in the window and follow the steps. The permission is called Accessibility up to macOS 26,
+Device Control and Data Access from 27.0, and System & App Protection Override from 27.3.
 
 To pair, click **Pair a Mac** on Windows, enter the address it shows on the Mac, press
 **Connect**, and compare the codes on both screens.
@@ -59,6 +78,12 @@ is nothing to install.
 - Things that aren't files yet don't work, such as pictures straight from Photos or attachments from Mail.
 - Windows programs that run as administrator don't accept the drop. That's a Windows rule.
 
+## Limits of the way back
+
+- While a program that runs as administrator is in front, Windows hides mouse and keyboard from
+  InterTwin, so you can't cross over from there.
+- Caps Lock and media keys aren't passed on to the Mac.
+
 ## Security
 
 - Nothing is accepted without pairing, and pairing only works for 2 minutes after a click.
@@ -68,7 +93,9 @@ is nothing to install.
   the keychain. The keychain needs a signed app, which comes with a later version.
 - The PC can read only files you dropped there, and only until they are copied. It asks by number,
   never by path. Windows checks all names, so a file can't end up outside the folder you chose.
-- Whoever controls the paired Mac controls the PC. Pair only your own computers.
+- Whoever controls one of the paired computers controls the other. Pair only your own.
+- The Mac permission for the way back is powerful: macOS only gives it as a whole. The app is signed
+  with a hardened runtime, so other programs can't load code into it to use that permission.
 
 While you're on Windows, the Mac pointer is hidden and the Mac ignores clicks and typing.
 Command-Tab always brings the pointer back to the Mac. If the connection drops, it comes back
