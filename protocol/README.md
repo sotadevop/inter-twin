@@ -29,7 +29,8 @@ All numbers are big-endian.
 | 21   | move    | Mac to PC | dx, dy (2 + 2, signed), in 1/16 points |
 | 22   | button  | Mac to PC | button (1: 0 = left, 1 = right, 2 = middle), down (1) |
 | 23   | scroll  | Mac to PC | dx, dy (2 + 2, signed), in Windows wheel units (120 = one notch) |
-| 24   | leave   | both      | position along the edge (2) |
+| 24   | leave   | PC to Mac | position along the edge (2): the pointer was pushed back over the edge |
+| 24   | leave   | Mac to PC | empty: the person switched back on the Mac |
 
 If nothing arrives for 6 seconds, either side closes the link. The Mac then frees its
 pointer, and the PC releases every button it was holding.

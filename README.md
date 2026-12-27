@@ -44,5 +44,6 @@ is nothing to install.
   the keychain. The keychain needs a signed app, which comes with a later version.
 - Whoever controls the paired Mac controls the PC. Pair only your own computers.
 
-If the pointer ever seems stuck, press Command-Q on the Mac while InterTwin is in front, or
-Control-C in Terminal. If the connection drops, the pointer comes back within a few seconds.
+While you're on Windows, the Mac pointer is hidden and the Mac ignores clicks and typing.
+Command-Tab always brings the pointer back to the Mac. If the connection drops, it comes back
+by itself within a few seconds.

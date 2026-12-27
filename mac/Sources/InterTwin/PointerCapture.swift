@@ -3,13 +3,16 @@ import InterTwinCore
 
 /// Watches the Mac pointer, and hands its movement to Windows after it crosses the top edge.
 ///
-/// While you're on Windows, the Mac pointer is frozen and an invisible panel lies under it.
-/// The panel catches clicks and scrolling, so nothing on the Mac reacts. This way no
+/// macOS only lets the app in front freeze and hide the pointer. So while you're on Windows,
+/// InterTwin comes to the front with an invisible window over all Mac screens. That window
+/// also catches clicks, scrolling and typing, so nothing on the Mac reacts. This way no
 /// Accessibility permission is needed.
 final class PointerCapture {
     /// Windows counts 120 per wheel notch. This makes a trackpad swipe feel about the same.
     private static let wheelUnitsPerPoint: CGFloat = 3
     private static let wheelUnitsPerLine: CGFloat = 40
+    /// How far the Mac pointer may wander if macOS refuses to freeze it.
+    private static let allowedDrift: CGFloat = 100
 
     /// Receives everything that has to go to Windows.
     var send: ((Frame) -> Void)?
@@ -21,7 +24,12 @@ final class PointerCapture {
     private var scrolling = DeltaAccumulator(scale: 1)
     private var leftClickSentAs: UInt8 = 0
     private var monitors: [Any] = []
-    private let shield = ShieldPanel()
+    private var shields: [ShieldWindow] = []
+    private var frozenAt = CGPoint.zero
+    private var isCursorHidden = false
+    private var skipsNextMovement = false
+    private var previousApp: NSRunningApplication?
+    private var observers: [NSObjectProtocol] = []
 
     func enable() {
         guard !isEnabled else { return }
@@ -44,10 +52,23 @@ final class PointerCapture {
         }) {
             monitors.append(local)
         }
+
+        let center = NotificationCenter.default
+        observers = [
+            center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                self?.freeze()
+            },
+            // Command-Tab to another Mac app also brings the pointer back, so you can never get stuck.
+            center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                self?.otherAppCameToFront()
+            },
+        ]
     }
 
     func disable() {
         returnToMac(at: nil)
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
         isEnabled = false
@@ -56,14 +77,78 @@ final class PointerCapture {
     /// - Parameter position: where along the edge the pointer comes back, or nil to leave it where it is.
     func returnToMac(at position: UInt16?) {
         guard isOnWindows else { return }
-        isOnWindows = false
-        shield.orderOut(nil)
+        endCrossing()
         if let position, let screen = NSScreen.screens.first {
             let fraction = CGFloat(position) / 65535
             // CoreGraphics counts from the top of the main screen, so a small y is near the top edge.
             CGWarpMouseCursorPosition(CGPoint(x: screen.frame.minX + fraction * (screen.frame.width - 1), y: 10))
         }
         CGAssociateMouseAndMouseCursorPosition(1)
+        // Typing continues in the app you were using before.
+        if let previousApp {
+            if #available(macOS 14, *) { NSApp.yieldActivation(to: previousApp) }
+            previousApp.activate(options: [])
+        }
+        previousApp = nil
+    }
+
+    private func otherAppCameToFront() {
+        guard isOnWindows else { return }
+        previousApp = nil // the person just chose another app, so don't bring back the old one
+        send?(Frame(.leave))
+        returnToMac(at: nil)
+    }
+
+    private func endCrossing() {
+        isOnWindows = false
+        shields.forEach { $0.orderOut(nil) }
+        shields = []
+        if isCursorHidden {
+            CGDisplayShowCursor(CGMainDisplayID())
+            isCursorHidden = false
+        }
+    }
+
+    /// Only has an effect while InterTwin is in front.
+    private func freeze() {
+        guard isOnWindows else { return }
+        CGAssociateMouseAndMouseCursorPosition(0)
+        if !isCursorHidden {
+            CGDisplayHideCursor(CGMainDisplayID())
+            isCursorHidden = true
+        }
+    }
+
+    private func cross(at position: UInt16) {
+        isOnWindows = true
+        movement = DeltaAccumulator(scale: 16)
+        scrolling = DeltaAccumulator(scale: 1)
+        skipsNextMovement = false
+        frozenAt = NSEvent.mouseLocation
+        send?(.enter(at: position))
+
+        let front = NSWorkspace.shared.frontmostApplication
+        previousApp = front == NSRunningApplication.current ? nil : front
+        shields = NSScreen.screens.map(ShieldWindow.init(covering:))
+        shields.forEach { $0.orderFrontRegardless() }
+        // The shield becomes the main window, so the InterTwin window stays where it was.
+        shields.first?.makeKey()
+        shields.first?.makeMain()
+        // The newer activate() leaves background apps in the background, so it doesn't fit here.
+        NSApp.activate(ignoringOtherApps: true)
+        freeze()
+    }
+
+    /// Safety net in case macOS doesn't bring InterTwin to the front: pull the pointer back to the edge.
+    private func holdInPlace() {
+        let here = NSEvent.mouseLocation
+        guard hypot(here.x - frozenAt.x, here.y - frozenAt.y) > PointerCapture.allowedDrift,
+              let screen = NSScreen.screens.first else { return }
+        // AppKit counts y from the bottom of the main screen, CoreGraphics from its top.
+        CGWarpMouseCursorPosition(CGPoint(x: frozenAt.x, y: max(screen.frame.maxY - frozenAt.y, 0)))
+        skipsNextMovement = true // the next event would report the jump as a movement
+        NSApp.activate(ignoringOtherApps: true)
+        freeze()
     }
 
     /// Returns true if the event belongs to Windows and the Mac should ignore it.
@@ -76,7 +161,12 @@ final class PointerCapture {
 
         switch event.type {
         case .mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged:
-            if let (dx, dy) = movement.add(event.deltaX, event.deltaY) { send?(.pair(.move, dx, dy)) }
+            if skipsNextMovement {
+                skipsNextMovement = false
+            } else if let (dx, dy) = movement.add(event.deltaX, event.deltaY) {
+                send?(.pair(.move, dx, dy))
+            }
+            holdInPlace()
         case .leftMouseDown:
             leftClickSentAs = event.modifierFlags.contains(.control) ? 1 : 0 // Control-click is a right click
             send?(.button(leftClickSentAs, down: true))
@@ -108,54 +198,43 @@ final class PointerCapture {
               let position = detector.moved(to: NSEvent.mouseLocation, deltaY: event.deltaY, screen: screen.frame)
         else { return }
 
-        isOnWindows = true
-        movement = DeltaAccumulator(scale: 16)
-        scrolling = DeltaAccumulator(scale: 1)
-        CGAssociateMouseAndMouseCursorPosition(0)
-        shield.cover(NSEvent.mouseLocation)
-        send?(.enter(at: position))
+        cross(at: position)
     }
 }
 
-/// The invisible panel under the frozen pointer.
-private final class ShieldPanel: NSPanel {
-    private static let size: CGFloat = 120
-
-    init() {
-        super.init(contentRect: CGRect(x: 0, y: 0, width: ShieldPanel.size, height: ShieldPanel.size),
-                   styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        level = .popUpMenu // above the menu bar
+/// An invisible window over one Mac screen. It catches everything while you're on Windows.
+private final class ShieldWindow: NSWindow {
+    init(covering screen: NSScreen) {
+        super.init(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        isReleasedWhenClosed = false
+        level = .screenSaver // above everything, including the menu bar
         isOpaque = false
+        // Fully clear windows let clicks through, so it's black at 1%.
         backgroundColor = NSColor.black.withAlphaComponent(0.01)
         hasShadow = false
         ignoresMouseEvents = false
         acceptsMouseMovedEvents = true
-        hidesOnDeactivate = false
-        collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary]
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
         contentView = ShieldView()
+        setFrame(screen.frame, display: true)
     }
 
-    func cover(_ point: CGPoint) {
-        setFrameOrigin(CGPoint(x: point.x - ShieldPanel.size / 2, y: point.y - ShieldPanel.size / 2))
-        orderFrontRegardless()
-    }
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { true }
 
     // By default macOS pushes windows below the menu bar, but this one has to cover it.
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+
+    // Typing doesn't go to Windows yet. Without this, every key would make the Mac beep.
+    override func keyDown(with event: NSEvent) {}
 }
 
 private final class ShieldView: NSView {
-    private static let noCursor = NSCursor(image: NSImage(size: CGSize(width: 1, height: 1)), hotSpot: .zero)
-
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         trackingAreas.forEach(removeTrackingArea)
-        addTrackingArea(NSTrackingArea(
-            rect: .zero, options: [.mouseMoved, .cursorUpdate, .activeAlways, .inVisibleRect], owner: self))
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeAlways, .inVisibleRect], owner: self))
     }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-
-    // macOS may ignore this while another app is in front. Then the frozen pointer just stays visible.
-    override func cursorUpdate(with event: NSEvent) { ShieldView.noCursor.set() }
 }

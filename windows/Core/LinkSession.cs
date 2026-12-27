@@ -216,6 +216,7 @@ internal sealed class LinkSession : IDisposable
                 handler.Scroll(frame.Int16At(0), frame.Int16At(2));
                 break;
             case FrameType.Leave:
+                frame.Expect(0);
                 handler.Leave();
                 break;
             default:
