@@ -97,8 +97,25 @@ public sealed class FileDraggerTests : IDisposable
             await Task.Delay(30);
         }
         Assert.True(hovered.Task.IsCompleted, $"The drag never arrived at the window. Pointer {Cursor.Position}, "
-            + $"button {Control.MouseButtons}, window {Describe(WindowFromPoint(Cursor.Position))}, report: {report}");
+            + $"button {Control.MouseButtons}, window {Describe(WindowFromPoint(Cursor.Position))}, report: {report}, "
+            + $"target {target.Invoke(new Func<string>(() => $"{target.Bounds} visible {target.Visible} {target.WindowState} {Style(target.Handle)}"))}, "
+            + $"other {Style(WindowFromPoint(Cursor.Position))}");
     }
+
+    private static string Style(IntPtr window)
+    {
+        GetWindowRect(window, out Rectangle area);
+        return $"shown {IsWindowVisible(window)} style {GetWindowLong(window, -20):x} at {area.X},{area.Y} to {area.Width},{area.Height}";
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern int GetWindowLong(IntPtr window, int index);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(IntPtr window);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr window, out Rectangle area);
 
     private static string Describe(IntPtr window)
     {

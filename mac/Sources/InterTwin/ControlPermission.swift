@@ -24,8 +24,8 @@ enum ControlPermission {
         let alert = NSAlert()
         alert.messageText = "Let the mouse and keyboard on Windows steer this Mac?"
         alert.informativeText = """
-            macOS gives this permission only as a whole: an app that has it can click and type everywhere, and read what's on \
-            your screen. InterTwin uses it only to pass on the mouse and keyboard of your paired PC, and only while its pointer is here.
+            macOS gives this permission only as a whole: an app that has it can control your Mac and, through other \
+            apps, reach your data. InterTwin uses it only to pass on the mouse and keyboard of your paired PC, and only while its pointer is here.
 
             \(steps)
             """
