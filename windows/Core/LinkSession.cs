@@ -29,6 +29,8 @@ internal sealed class LinkSession : IDisposable
 
     private readonly IncomingFiles files;
     private readonly InputQueue input;
+    private readonly ClipExchange clips;
+    private volatile bool isSharingClips;
 
     private long lastHeard = DateTime.UtcNow.Ticks;
     private Guid mac;
@@ -48,6 +50,7 @@ internal sealed class LinkSession : IDisposable
         stream = new SslStream(client.GetStream(), leaveInnerStreamOpen: false);
         files = new IncomingFiles(SendAsync);
         input = new InputQueue(SendAsync);
+        clips = new ClipExchange(QueueInput, handler.ClipReceived);
         watchdog = new Timer(_ => CloseIfSilent(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
     }
 
@@ -74,6 +77,11 @@ internal sealed class LinkSession : IDisposable
         watchdog.Dispose();
         Close();
         stream.Dispose();
+    }
+
+    public void OfferClip(Clip clip)
+    {
+        if (isSharingClips) { clips.Offer(clip); }
     }
 
     /// <summary>Nothing is sent before the Mac is trusted and connected.</summary>
@@ -276,6 +284,16 @@ internal sealed class LinkSession : IDisposable
             case FrameType.Release:
                 frame.Expect(5);
                 handler.EndCapture(frame.Payload[0], frame.UInt16At(1), frame.UInt16At(3));
+                break;
+            case FrameType.ClipSharing:
+                isSharingClips = frame.Expect(1).Payload[0] != 0;
+                if (!isSharingClips) { clips.Stop(); }
+                handler.ShareClipboard(isSharingClips);
+                break;
+            case FrameType.ClipOffer:
+            case FrameType.ClipRead:
+            case FrameType.ClipData:
+                clips.Handle(frame, isSharingClips);
                 break;
             case FrameType.Leave:
                 frame.Expect(0);

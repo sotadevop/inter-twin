@@ -72,7 +72,7 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple: -s -k ci ci.keychain >/dev/null
           ./make-app.sh
           first=$(codesign -d -r- build/InterTwin.app 2>/dev/null)
-          sed -i '' 's/<string>6</<string>7</' Info.plist
+          sed -i '' 's/<string>7</<string>8</' Info.plist
           ./make-app.sh
           second=$(codesign -d -r- build/InterTwin.app 2>/dev/null)
           echo "$first"

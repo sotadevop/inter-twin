@@ -10,6 +10,7 @@ public enum FrameType : byte
     Screens = 19, Enter = 20, Point = 21, Button = 22, Scroll = 23, Leave = 24, Key = 25, Text = 26,
     OfferItem = 30, OfferEnd = 31, Drop = 32, OfferCancel = 33, OfferDone = 34, Read = 35, Data = 36, ReadFailed = 37,
     Edge = 40, Moved = 41, Move = 42, Back = 43, Capture = 44, Release = 45,
+    ClipSharing = 50, ClipOffer = 51, ClipRead = 52, ClipData = 53,
 }
 
 public enum RejectReason : byte { Version = 1, UnknownMac = 2, PairingClosed = 3, Declined = 4 }
@@ -17,7 +18,7 @@ public enum RejectReason : byte { Version = 1, UnknownMac = 2, PairingClosed = 3
 /// <summary>One message of the protocol described in protocol/README.md.</summary>
 public sealed class Frame
 {
-    public const byte ProtocolVersion = 5;
+    public const byte ProtocolVersion = 6;
     public const int MaxPayload = 65535;
     private const int HeaderSize = 3;
 

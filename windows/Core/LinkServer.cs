@@ -45,6 +45,9 @@ public interface ILinkHandler
     void EndCapture(int screen, ushort x, ushort y);
     /// <summary>The pointer is back on the Mac, so every key and button must be let go.</summary>
     void Leave();
+    /// <summary>The switch for the shared clipboard is on the Mac. It's off until the Mac says otherwise.</summary>
+    void ShareClipboard(bool isOn);
+    void ClipReceived(Clip clip);
 }
 
 /// <summary>Accepts connections from the Mac. At most one paired Mac is in control at a time.</summary>
@@ -100,6 +103,14 @@ public sealed class LinkServer : IDisposable
         LinkSession? session;
         lock (gate) { session = active; }
         session?.QueueInput(frame);
+    }
+
+    /// <summary>Tells the Mac that something was copied here.</summary>
+    public void OfferClip(Clip clip)
+    {
+        LinkSession? session;
+        lock (gate) { session = active; }
+        session?.OfferClip(clip);
     }
 
     /// <summary>Each click allows one pairing attempt.</summary>

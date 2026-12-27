@@ -28,6 +28,8 @@ public enum LinkEvent: Sendable {
     case read(ReadRequest)
     /// Windows doesn't need the files of this offer any more.
     case offerDone(UInt32)
+    /// Something was copied on Windows.
+    case clip(Clip)
     case ended(String)
 }
 
@@ -45,6 +47,7 @@ public final class Link {
     private let peer: PeerCertificate
 
     private var reader = FrameReader()
+    private var clips = ClipExchange()
     private var commitment: Data?
     private var macNonce: Data?
     private var isCodeShown = false
@@ -110,6 +113,20 @@ public final class Link {
         connection.send(content: frame.encoded(), completion: .contentProcessed { [weak self] error in
             if error != nil { self?.end("The connection was lost.") }
         })
+    }
+
+    /// While this is off, neither computer sends what was copied. It starts off.
+    public var sharesClipboard: Bool {
+        get { clips.isSharing }
+        set {
+            guard isReady, newValue != clips.isSharing else { return }
+            clips.isSharing = newValue
+            send(Frame(.clipSharing, Data([newValue ? 1 : 0])))
+        }
+    }
+
+    public func offer(_ clip: Clip) {
+        if let frame = clips.offer(clip) { send(frame) }
     }
 
     public func close() { end("Disconnected.") }
@@ -218,6 +235,10 @@ public final class Link {
         case .offerDone where isReady:
             var reader = PayloadReader(try frame.expect(size: 4).payload)
             onEvent(.offerDone(try reader.uint32()))
+        case .clipOffer where isReady, .clipRead where isReady, .clipData where isReady:
+            let (answer, clip) = try clips.handle(frame)
+            if let answer { send(answer) }
+            if let clip { onEvent(.clip(clip)) }
         case .reject:
             end(Link.explain(RejectReason(rawValue: try frame.expect(size: 1).payload[0])))
         default:

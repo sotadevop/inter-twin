@@ -1,4 +1,4 @@
-# InterTwin protocol, version 5
+# InterTwin protocol, version 6
 
 The Windows PC listens on TCP port 47800. The Mac connects to it. Everything travels
 inside TLS 1.2 or newer, with a self-signed certificate that the Windows app creates
@@ -47,6 +47,10 @@ All numbers are big-endian.
 | 43   | back         | PC to Mac | empty: each side gets its own mouse and keyboard back, for example because the PC locks its screen |
 | 44   | capture      | Mac to PC | empty: the PC's mouse and keyboard steer the Mac now, so Windows ignores them |
 | 45   | release      | Mac to PC | screen (1), x, y (2 + 2): they belong to Windows again, and its pointer continues there |
+| 50   | clip sharing | Mac to PC    | on (1): off until the Mac says otherwise |
+| 51   | clip offer   | both         | clip (4), kind (1: 0 = text, 1 = PNG picture), size (4) |
+| 52   | clip read    | both         | clip (4), offset (4) |
+| 53   | clip data    | both         | clip (4), contents (1 to 60000) |
 
 dx and dy count sixteenths of a point: a pixel divided by the display scaling, times 16.
 
@@ -80,6 +84,14 @@ The Mac first sends only names and sizes, at most 10,000 items. Contents travel 
 drop, when Windows asks for them. The Mac answers only for items of a dropped offer, and only
 by number, so the PC can't ask for any other file. The PC treats names as untrusted: it refuses
 paths such as `../x` and replaces characters that Windows doesn't allow.
+
+## Clipboard
+
+Each side offers what was copied there when the pointer leaves it, and only if it's new. The other
+side then asks for one piece after another, so a large picture doesn't hold up the pointer. A newer
+offer replaces an older one. Text (UTF-8, line breaks as `\n`) may have 4 MiB and a picture 32 MiB,
+and the receiving side checks that too. Copied files and what password managers mark as private are
+never offered.
 
 ## Pairing
 

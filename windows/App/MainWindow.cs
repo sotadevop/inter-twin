@@ -20,6 +20,7 @@ internal sealed class MainWindow : Form, ILinkHandler
     private readonly InputController input = new();
     private readonly FileDragger dragger;
     private readonly LocalInput local;
+    private readonly SharedClipboard clipboard;
     private readonly Label address = new();
     private readonly Label status = new();
     private readonly Label code = new();
@@ -33,6 +34,7 @@ internal sealed class MainWindow : Form, ILinkHandler
     {
         dragger = new FileDragger(input, text => OnWindow(() => status.Text = text));
         local = new LocalInput(frame => server?.SendInput(frame));
+        clipboard = new SharedClipboard(clip => server?.OfferClip(clip));
         Text = "InterTwin";
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
@@ -107,6 +109,7 @@ internal sealed class MainWindow : Form, ILinkHandler
         local.Stop(); // first of all, give the mouse back
         dragger.CancelAny();
         input.Release();
+        clipboard.Turn(false);
         OnWindow(() => status.Text = "Not connected.");
     }
 
@@ -128,9 +131,17 @@ internal sealed class MainWindow : Form, ILinkHandler
     {
         local.SetMacHere(false);
         input.Release();
+        clipboard.Share();
     }
 
-    void ILinkHandler.Capture() => local.Capture();
+    void ILinkHandler.Capture()
+    {
+        local.Capture();
+        clipboard.Share();
+    }
+
+    void ILinkHandler.ShareClipboard(bool isOn) => clipboard.Turn(isOn);
+    void ILinkHandler.ClipReceived(Clip clip) => clipboard.Put(clip);
     void ILinkHandler.EndCapture(int screen, ushort x, ushort y) => local.EndCapture(() => input.Place(screen, x, y));
     void ILinkHandler.Point(int screen, ushort x, ushort y) => input.Point(screen, x, y);
     void ILinkHandler.Button(int button, bool down) => input.Button(button, down);
@@ -155,6 +166,7 @@ internal sealed class MainWindow : Form, ILinkHandler
         SystemEvents.SessionSwitch -= OnSessionSwitch;
         local.Dispose();
         dragger.Dispose();
+        clipboard.Dispose();
         input.Release();
         base.OnFormClosing(e);
     }

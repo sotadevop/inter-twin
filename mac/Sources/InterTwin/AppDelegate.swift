@@ -6,6 +6,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let files = FileSender()
     private lazy var capture = PointerCapture(files: files)
     private let guest = GuestControl()
+    private let clipboard = SharedClipboard()
+    private let pairing = PairingStore()
     private var settings = Settings()
     private var window: MainWindow?
     private var link: Link?
@@ -14,7 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var screenObserver: NSObjectProtocol?
     private var interruptSignal: DispatchSourceSignal?
 
-    private var isPaired: Bool { settings.pairedPC != nil }
+    private var isPaired: Bool { settings.isPaired }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         quitCleanlyOnControlC()
@@ -26,7 +28,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        let window = MainWindow(host: settings.host, isPaired: isPaired, protectsMenuBar: settings.protectsMenuBar)
+        let window = MainWindow(host: settings.host, isPaired: isPaired, protectsMenuBar: settings.protectsMenuBar,
+                                sharesClipboard: settings.sharesClipboard)
         window.onConnect = { [weak self] host in self?.connect(to: host) }
         window.onDisconnect = { [weak self] in self?.link?.close() }
         window.onConfirm = { [weak self] in
@@ -36,7 +39,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         window.onForget = { [weak self] in
             guard let self else { return }
-            self.settings.pairedPC = nil
+            do {
+                try self.pairing.forget()
+            } catch {
+                NSAlert(error: error).runModal()
+                return
+            }
+            self.settings.isPaired = false
+            self.settings.forgetOldPairing()
             self.save()
             self.window?.show(.idle, "Forgotten. Click \"Pair a Mac\" on Windows, then Connect here.", isPaired: false)
         }
@@ -46,6 +56,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.capture.protectsMenuBar = isOn
             self.guest.protectsMenuBar = isOn
             self.save()
+        }
+        window.onShareClipboard = { [weak self] isOn in
+            guard let self else { return }
+            self.settings.sharesClipboard = isOn
+            self.save()
+            self.clipboard.isOn = isOn
+            self.link?.sharesClipboard = isOn
+            if isOn, !SharedClipboard.mayRead { SharedClipboard.requestPermission() }
         }
         window.desk.onChange = { [weak self] layout in self?.arranged(layout) }
         window.onAllowControl = { ControlPermission.request() }
@@ -60,12 +78,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         capture.send = { [weak self] frame in self?.link?.send(frame) }
         capture.willCross = { [weak self] position in self?.guest.giveBack(at: position) }
+        capture.didArrive = { [weak self] in self?.clipboard.share() }
+        clipboard.offer = { [weak self] clip in self?.link?.offer(clip) }
         capture.didReturn = { [weak self] point in self?.guest.join(at: point) }
         capture.onOwnMovement = { [weak self] point in self?.guest.ownPointerMoved(to: point) }
         guest.send = { [weak self] frame in self?.link?.send(frame) }
         guest.makeRoom = { [weak self] in self?.capture.makeRoomForGuest() ?? false }
         guest.onReturn = { [weak self] position in self?.capture.join(at: position) }
-        guest.onMissingPermission = { [weak self] in self?.window?.showControlPermission() }
+        guest.onMissingPermission = { [weak self] in self?.window?.showPermissions() }
         files.send = { [weak self] frame in self?.link?.send(frame) }
         files.onProblem = { [weak self] text in
             guard let self, self.link != nil else { return }
@@ -76,7 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// You probably come back from System Settings.
-    func applicationDidBecomeActive(_ notification: Notification) { window?.showControlPermission() }
+    func applicationDidBecomeActive(_ notification: Notification) { window?.showPermissions() }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
@@ -87,10 +107,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func connect(to host: String) {
+        guard isPaired else {
+            connect(to: host, known: nil)
+            return
+        }
+        window?.show(.connecting, "Reading the pairing from your keychain. After an update, macOS asks for your Mac password.", isPaired: true)
+        let old = settings.oldPairing
+        // Not on the main thread, because macOS may be waiting for the person's password.
+        DispatchQueue.global(qos: .userInitiated).async { [weak self, pairing] in
+            let result = Result<PairedPC?, Error> {
+                guard let old else { return try pairing.load() }
+                try pairing.save(old)
+                return old
+            }
+            DispatchQueue.main.async {
+                switch result {
+                case .success(let known): self?.connect(to: host, known: known)
+                case .failure(let problem): self?.window?.show(.idle, problem.localizedDescription, isPaired: true)
+                }
+            }
+        }
+    }
+
+    private func connect(to host: String, known: PairedPC?) {
+        settings.forgetOldPairing() // it's in the keychain now
+        settings.isPaired = known != nil
         settings.host = host
         save()
         window?.show(.connecting, "Connecting...", isPaired: isPaired)
-        let link = Link(host: host, macID: settings.macID, known: settings.pairedPC) { [weak self] event in
+        let link = Link(host: host, macID: settings.macID, known: known) { [weak self] event in
             self?.handle(event)
         }
         self.link = link
@@ -102,13 +147,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .code(let code):
             window?.show(.asking, "Does Windows show the same code?", code: code, isPaired: isPaired)
         case .paired(let pc):
-            settings.pairedPC = pc
-            save()
+            do {
+                try pairing.save(pc)
+                settings.isPaired = true
+                save()
+            } catch {
+                NSAlert(error: error).runModal()
+            }
         case .ready:
             // Keeps macOS from slowing the app down while its window is in the background.
             activity = ProcessInfo.processInfo.beginActivity(
                 options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical], reason: "Steering the PC")
             capture.enable()
+            clipboard.isOn = settings.sharesClipboard
+            link?.sharesClipboard = settings.sharesClipboard
             window?.show(.connected, "Connected. Move the pointer over an edge to go to Windows.", isPaired: true)
         case .screens(let screens):
             pcScreens = screens
@@ -127,7 +179,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             files.read(request)
         case .offerDone(let offer):
             files.finish(offer)
+        case .clip(let clip):
+            clipboard.put(clip)
         case .ended(let reason):
+            clipboard.isOn = false
             capture.disable() // first of all, give the pointer back
             guest.stop()
             files.finishAll()

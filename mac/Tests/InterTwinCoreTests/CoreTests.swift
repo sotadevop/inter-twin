@@ -55,9 +55,32 @@ final class CoreTests: XCTestCase {
     func testSettingsFromTheFirstVersionStillOpen() throws {
         let old = #"{"macID":"AAAAAAAAAAAAAAAAAAAAAA==","host":"pc","pairedPC":{"certificateHash":"AQ==","token":"Ag=="}}"#
         let settings = try JSONDecoder().decode(Settings.self, from: Data(old.utf8))
-        XCTAssertEqual(settings.pairedPC?.token, Data([2])) // nobody has to pair again after an update
+        XCTAssertEqual(settings.oldPairing?.token, Data([2])) // nobody has to pair again after an update
+        XCTAssertTrue(settings.isPaired)
+        XCTAssertFalse(settings.sharesClipboard)
         XCTAssertFalse(settings.protectsMenuBar)
         XCTAssertEqual(settings.places, [:])
+    }
+
+    func testTheOldPairingLeavesTheFile() throws {
+        let old = #"{"macID":"AAAAAAAAAAAAAAAAAAAAAA==","host":"pc","pairedPC":{"certificateHash":"AQ==","token":"Ag=="}}"#
+        var settings = try JSONDecoder().decode(Settings.self, from: Data(old.utf8))
+        settings.forgetOldPairing()
+        let saved = try JSONEncoder().encode(settings)
+        XCTAssertFalse(String(decoding: saved, as: UTF8.self).contains("token"))
+        XCTAssertTrue(try JSONDecoder().decode(Settings.self, from: saved).isPaired)
+    }
+
+    func testTheKeychainKeepsThePairing() throws {
+        let store = PairingStore(service: "InterTwin test \(UUID().uuidString)")
+        defer { try? store.forget() }
+        XCTAssertNil(try store.load())
+        for token in [Data([1]), Data([2])] {
+            try store.save(PairedPC(certificateHash: Data([9]), token: token))
+            XCTAssertEqual(try store.load()?.token, token)
+        }
+        try store.forget()
+        XCTAssertNil(try store.load())
     }
 
     func testSmallMovementsAreNotLost() {
