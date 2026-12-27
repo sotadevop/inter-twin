@@ -33,22 +33,24 @@ guest.makeRoom = { true }
 guest.send = { print("sent", $0.type) }
 guest.onProblem = { print("problem", $0) }
 func shot(_ n: String) { let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); p.arguments = ["-x", "-C", "/tmp/shot-\(n).png"]; try? p.run(); p.waitUntilExit() }
-func wait(_ t: TimeInterval) { RunLoop.main.run(until: Date().addingTimeInterval(t)) }
+func wait(_ t: TimeInterval) { Thread.sleep(forTimeInterval: t) }
+func main(_ f: @escaping () -> Void) { DispatchQueue.main.sync(execute: f) }
 func round(_ id: UInt32, _ name: String, cancel: Bool) {
     print("--", name)
-    guest.handle(.edge(PCPosition(screen: 0, x: 0, y: 30000), CGVector(dx: -20, dy: 0), withFiles: true))
-    guest.receive(offer(id, name))
+    main { guest.handle(.edge(PCPosition(screen: 0, x: 0, y: 30000), CGVector(dx: -20, dy: 0), withFiles: true))
+    guest.receive(offer(id, name)) }
     wait(0.5)
     print("button", NSEvent.pressedMouseButtons, "pointer", NSEvent.mouseLocation)
-    for _ in 0..<30 { guest.handle(.move(CGVector(dx: -size.width / 60, dy: 0))); wait(0.02) }
+    for _ in 0..<30 { main { guest.handle(.move(CGVector(dx: -size.width / 60, dy: 0))) }; wait(0.02) }
     wait(0.5)
     shot(name)
-    if cancel { guest.stop() } else { guest.handle(.button(0, down: false)) }
+    main { if cancel { guest.stop() } else { guest.handle(.button(0, down: false)) } }
     wait(4)
     print("desktop", list(), "button", NSEvent.pressedMouseButtons)
-    guest.stop()
+    main { guest.stop() }
 }
-DispatchQueue.main.async {
+DispatchQueue.global().async {
+    wait(1)
     round(1, "first", cancel: false)
     round(2, "cancelled", cancel: true)
     round(3, "first", cancel: false)
