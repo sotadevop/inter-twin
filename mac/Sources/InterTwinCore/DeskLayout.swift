@@ -134,7 +134,7 @@ public struct DeskLayout: Equatable, Sendable {
     // MARK: Crossing
 
     /// The Mac screen under a point. The pointer can sit exactly on the outer edge, so the closest one counts.
-    func macScreen(at point: CGPoint) -> DeskScreen? {
+    public func macScreen(at point: CGPoint) -> DeskScreen? {
         func distance(_ screen: DeskScreen) -> CGFloat {
             let inside = screen.clamp(point)
             return hypot(inside.x - point.x, inside.y - point.y)
