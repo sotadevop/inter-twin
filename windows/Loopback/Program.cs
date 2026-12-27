@@ -55,7 +55,16 @@ internal sealed class Handler : ILinkHandler
 
     // Reports back what arrived, so the Mac test can check it.
     public void Point(int screen, ushort x, ushort y) => Report($"point {screen} {x} {y}");
-    public void Text(string text) => Report("text " + text);
+    public void Text(string text)
+    {
+        // Plays a person who drags this file or folder to the Mac and lets go.
+        if (text.StartsWith("drag ", StringComparison.Ordinal))
+        {
+            Server?.OfferFiles([text[5..]], _ => { });
+            Server?.DropFiles();
+        }
+        else { Report("text " + text); }
+    }
 
     private void Report(string text)
     {

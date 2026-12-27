@@ -24,6 +24,10 @@ final class GuestControl {
     /// Called when the mouse of the PC goes back to Windows, with the place where it arrives.
     var onReturn: ((PCPosition) -> Void)?
     var onMissingPermission: (() -> Void)?
+    var onProblem: ((String) -> Void)? {
+        get { files.onProblem }
+        set { files.onProblem = newValue }
+    }
     var layout = DeskLayout(mac: [], pc: [], places: [:])
     var protectsMenuBar = false
 
@@ -31,6 +35,9 @@ final class GuestControl {
     private var pointer: GuestPointer?
     private var keys = GuestKeys(isISOKeyboard: false, layout: nil)
     private var heldButtons: Set<UInt8> = []
+    private let files = RemoteFileDrag()
+    /// The person brought files along, and Windows is still listing them.
+    private var awaitsFiles = false
     private var push: (length: CGFloat, at: TimeInterval) = (0, 0)
     private var lastClick: (button: UInt8, at: TimeInterval, point: CGPoint, count: Int64) = (0, 0, .zero, 0)
     private var userActivity: IOPMAssertionID = 0
@@ -42,14 +49,32 @@ final class GuestControl {
         return source
     }()
 
+    init() {
+        files.press = { [weak self] down in self?.press(0, down: down) }
+    }
+
+    /// The list of the files that the person holds.
+    func receive(_ offer: RemoteOffer) {
+        guard awaitsFiles else { return offer.finish() } // already let go
+        awaitsFiles = false
+        files.begin(offer) { [weak self] in self?.pointer?.point }
+    }
+
+    /// Windows has nothing to offer after all.
+    func forgetFiles() { awaitsFiles = false }
+
     func handle(_ input: PCInput) {
-        if case .edge(let position, let push) = input {
-            start(at: position, push: push)
+        if case .edge(let position, let push, let withFiles) = input {
+            start(at: position, push: push, withFiles: withFiles)
             return
         }
         guard pointer != nil else { return } // was still on its way when the PC got its mouse back
         switch input {
         case .move(let delta): move(by: delta)
+        case .button(0, down: false):
+            awaitsFiles = false
+            files.letGo()
+            press(0, down: false)
         case .button(let button, let down): press(button, down: down)
         case .scroll(let dx, let dy): scroll(dx, dy)
         case .key(let code, let extended, down: true, let plain, let typed):
@@ -75,6 +100,8 @@ final class GuestControl {
     /// Lets go of everything on the Mac.
     func stop() {
         guard pointer != nil else { return }
+        awaitsFiles = false
+        files.cancel() // before letting go, so nothing is dropped by accident
         for button in heldButtons { press(button, down: false) }
         keys.releaseAll().forEach(post)
         pointer = nil
@@ -83,7 +110,7 @@ final class GuestControl {
     /// Both can move the pointer. The PC then continues from the new place.
     func ownPointerMoved(to point: CGPoint) { pointer?.moved(to: point) }
 
-    private func start(at position: PCPosition, push delta: CGVector) {
+    private func start(at position: PCPosition, push delta: CGVector, withFiles: Bool) {
         guard pointer == nil,
               let new = GuestPointer(layout: layout, position: position, push: delta, protectsMenuBar: protectsMenuBar) else { return }
         let now = ProcessInfo.processInfo.systemUptime
@@ -97,6 +124,7 @@ final class GuestControl {
             return
         }
         guard makeRoom?() == true else { return }
+        awaitsFiles = withFiles
         takeOver(with: new)
         // A sleeping screen should wake up, as it does for the Mac's own mouse.
         IOPMAssertionDeclareUserActivity("InterTwin" as CFString, kIOPMUserActiveLocal, &userActivity)
@@ -117,7 +145,7 @@ final class GuestControl {
     }
 
     private func move(by delta: CGVector) {
-        switch pointer?.move(by: delta, in: layout, staysOnMac: !heldButtons.isEmpty) {
+        switch pointer?.move(by: delta, in: layout, staysOnMac: !heldButtons.isEmpty || awaitsFiles) {
         case .onMac(let point): postMovement(to: point, by: delta)
         case .backToPC(let position):
             giveBack(at: position)
@@ -143,7 +171,7 @@ final class GuestControl {
 
     private func press(_ button: UInt8, down: Bool) {
         guard let point = pointer?.point else { return }
-        if down { heldButtons.insert(button) } else { heldButtons.remove(button) }
+        if down { heldButtons.insert(button) } else if heldButtons.remove(button) == nil { return }
         if down {
             // macOS expects the sender to count, otherwise a double click is just two clicks.
             let now = ProcessInfo.processInfo.systemUptime

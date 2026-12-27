@@ -117,20 +117,18 @@ public sealed class LinkServer : IDisposable
     }
 
     /// <summary>Sends input of this PC to the Mac. Returns at once, and keeps the order.</summary>
-    public void SendInput(Frame frame)
-    {
-        LinkSession? session;
-        lock (gate) { session = active; }
-        session?.QueueInput(frame);
-    }
+    public void SendInput(Frame frame) => Active()?.QueueInput(frame);
 
     /// <summary>Tells the Mac that something was copied here.</summary>
-    public void OfferClip(Clip clip)
-    {
-        LinkSession? session;
-        lock (gate) { session = active; }
-        session?.OfferClip(clip);
-    }
+    public void OfferClip(Clip clip) => Active()?.OfferClip(clip);
+
+    /// <summary>Tells the Mac which files are being dragged over. Returns at once.</summary>
+    /// <param name="paths">The files and folders. What's inside the folders comes along.</param>
+    /// <param name="report">Called with a text for the person if something goes wrong.</param>
+    public void OfferFiles(IReadOnlyList<string> paths, Action<string> report) => Active()?.OfferFiles(paths, report);
+
+    /// <summary>The person let go of the files, so the Mac may read them now.</summary>
+    public void DropFiles() => Active()?.DropFiles();
 
     /// <summary>Each click allows one pairing attempt.</summary>
     internal bool TakePairingSlot()
@@ -233,5 +231,10 @@ public sealed class LinkServer : IDisposable
             }
             if (wasActive) { handler.Disconnected(); }
         }
+    }
+
+    private LinkSession? Active()
+    {
+        lock (gate) { return active; }
     }
 }

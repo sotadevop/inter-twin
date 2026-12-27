@@ -84,6 +84,36 @@ final class LinkTests: XCTestCase {
         link?.close()
     }
 
+    func testFilesArriveFromWindows() throws {
+        let macID = Pairing.randomBytes(Pairing.macIDSize)
+        let known = try pair(macID)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("FromPC-\(UUID().uuidString)")
+        let source = folder.appendingPathComponent("Trip"), copy = folder.appendingPathComponent("Copy")
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let large = Data((0..<1_000_001).map { UInt8(truncatingIfNeeded: $0 &* 7) })
+        try large.write(to: source.appendingPathComponent("large.bin"))
+
+        let written = expectation(description: "everything is copied")
+        var link: Link?
+        link = Link(host: "127.0.0.1", port: try port(), macID: macID, known: known) { event in
+            switch event {
+            case .ready: link?.send(.text("drag " + source.path))
+            case .offered(let offer):
+                DispatchQueue.global().async {
+                    do { try offer.write(offer.top[0], to: copy) } catch { XCTFail("\(error)") }
+                    offer.finish()
+                    written.fulfill()
+                }
+            default: break
+            }
+        }
+        link?.start()
+        wait(for: [written], timeout: 15)
+        link?.close()
+        XCTAssertEqual(try Data(contentsOf: copy.appendingPathComponent("large.bin")), large)
+    }
+
     func testCopiedThingsGoBothWays() throws {
         let macID = Pairing.randomBytes(Pairing.macIDSize)
         let known = try pair(macID)

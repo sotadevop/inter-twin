@@ -87,10 +87,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guest.onReturn = { [weak self] position in self?.capture.join(at: position) }
         guest.onMissingPermission = { [weak self] in self?.window?.showPermissions() }
         files.send = { [weak self] frame in self?.link?.send(frame) }
-        files.onProblem = { [weak self] text in
+        let showProblem: (String) -> Void = { [weak self] text in
             guard let self, self.link != nil else { return }
             self.window?.show(.connected, text, isPaired: true)
         }
+        files.onProblem = showProblem
+        guest.onProblem = showProblem
         capture.ping = { [weak self] in self?.link?.ping() }
         capture.timer.roundTrip = { [weak self] in self?.link?.roundTrip }
     }
@@ -179,6 +181,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             files.read(request)
         case .offerDone(let offer):
             files.finish(offer)
+        case .offered(let offer):
+            guest.receive(offer)
+        case .offerCancelled:
+            guest.forgetFiles()
         case .clip(let clip):
             clipboard.put(clip)
         case .ended(let reason):

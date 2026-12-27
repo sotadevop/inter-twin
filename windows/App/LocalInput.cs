@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using InterTwin.Core;
 
@@ -21,9 +22,15 @@ internal sealed class LocalInput : IDisposable
     private const int KeyboardHook = 13; // WH_KEYBOARD_LL
     private const int MouseHook = 14;    // WH_MOUSE_LL
 
+    private const ushort EscapeCode = 0x01;
+
     private static readonly TimeSpan ExitLimit = TimeSpan.FromSeconds(3);
+    /// <summary>What the program that the files come from needs to notice Escape.</summary>
+    private static readonly TimeSpan CancelTime = TimeSpan.FromMilliseconds(100);
 
     private readonly Action<Frame> send;
+    private readonly Action<string[]> offerFiles;
+    private readonly FileCatcher catcher = new();
     private readonly Thread thread;
     private readonly LocalPointer pointer;
     private readonly LocalKeys keys;
@@ -32,13 +39,26 @@ internal sealed class LocalInput : IDisposable
     private readonly HookCallback onKeyboard;
     private readonly ManualResetEventSlim isReady = new();
     private HiddenPointer? cover;
+    private bool saidFilesAreComing;
     private IntPtr mouse;
     private IntPtr keyboard;
 
-    public LocalInput(Action<Frame> send)
+    /// <param name="send">For the Mac.</param>
+    /// <param name="offerFiles">Called when the person drags files over to the Mac.</param>
+    /// <param name="dropFiles">Called when they let go, on whichever computer. It may be a plain click too.</param>
+    public LocalInput(Action<Frame> send, Action<string[]> offerFiles, Action dropFiles)
     {
         this.send = send;
-        pointer = new LocalPointer(send);
+        this.offerFiles = offerFiles;
+        pointer = new LocalPointer(send)
+        {
+            DraggedToEdge = AtEdgeWithSomething,
+            LeftReleased = () =>
+            {
+                if (pointer!.IsCaptured) { dropFiles(); }
+                catcher.Forget();
+            },
+        };
         keys = new LocalKeys(send);
         onMouse = HandleMouse;
         onKeyboard = HandleKeyboard;
@@ -69,9 +89,17 @@ internal sealed class LocalInput : IDisposable
     public void Capture() => OnThread(() =>
     {
         if (mouse == IntPtr.Zero) { return; }
-        pointer.Capture();
+        string[]? files = catcher.Files;
+        bool carriesFiles = pointer.Capture(files != null);
         if (keyboard == IntPtr.Zero) { keyboard = Hook(KeyboardHook, onKeyboard); }
         cover!.ShowAt(Cursor.Position);
+        if (carriesFiles)
+        {
+            offerFiles(files!);
+            _ = EndWindowsDragAsync();
+        }
+        else if (saidFilesAreComing) { send(new Frame(FrameType.Button, 0, 0)); } // let go in the meantime
+        saidFilesAreComing = false;
     });
 
     /// <param name="place">Puts the pointer where it comes back.</param>
@@ -93,6 +121,31 @@ internal sealed class LocalInput : IDisposable
         Stop();
         OnThread(Application.ExitThread);
         thread.Join(ExitLimit); // a window that is still open while the program ends can crash it
+        catcher.Dispose(); // last, because the other thread uses it
+    }
+
+    /// <summary>The Mac decides whether it's there, but it needs to know that files come along.</summary>
+    private void AtEdgeWithSomething(byte[] placeAndPush)
+    {
+        if (catcher.Files == null)
+        {
+            catcher.AskAt(Cursor.Position);
+            return;
+        }
+        saidFilesAreComing = true;
+        send(new Frame(FrameType.DragEdge, placeAndPush));
+    }
+
+    /// <summary>
+    /// The drag goes on over there. Escape comes first, because letting go would drop the files on
+    /// whatever is at the edge.
+    /// </summary>
+    private static async Task EndWindowsDragAsync()
+    {
+        NativeInput.Key(EscapeCode, false, down: true);
+        NativeInput.Key(EscapeCode, false, down: false);
+        await Task.Delay(CancelTime).ConfigureAwait(false);
+        NativeInput.Mouse(NativeInput.LeftUp);
     }
 
     private void Run()

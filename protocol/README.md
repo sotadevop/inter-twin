@@ -1,4 +1,4 @@
-# InterTwin protocol, version 6
+# InterTwin protocol, version 7
 
 The Windows PC listens on TCP port 47800. The Mac connects to it. Everything travels
 inside TLS 1.2 or newer, with a self-signed certificate that the Windows app creates
@@ -33,20 +33,21 @@ All numbers are big-endian.
 | 24   | leave   | Mac to PC | empty: the pointer is back on the Mac, let go of all keys and buttons |
 | 25   | key     | both      | flags (1: 1 = down, 2 = extended key), scan code (2), plain (2), typed (2): what the key types on the sending side without modifiers, and what the person typed. UTF-16, 0 if nothing or on the way up |
 | 26   | text    | both      | UTF-16: a finished symbol, typed as it is |
-| 30   | offer item   | Mac to PC | offer (4), flags (1: 1 = folder, 2 = downloaded from the internet), size (8), path (UTF-8, "/" between folders) |
-| 31   | offer end    | Mac to PC | offer (4), number of items (4): the person holds these files over Windows |
+| 30   | offer item   | both      | offer (4), flags (1: 1 = folder, 2 = downloaded from the internet, only from the Mac), size (8), path (UTF-8, "/" between folders) |
+| 31   | offer end    | both      | offer (4), number of items (4): the person holds these files over the other computer |
 | 32   | drop         | Mac to PC | offer (4): the person let go |
-| 33   | offer cancel | Mac to PC | offer (4): the person went back to the Mac or pressed Escape |
-| 34   | offer done   | PC to Mac | offer (4): nothing more will be read |
-| 35   | read         | PC to Mac | request (4), offer (4), item (4: its place in the list, from 0), offset (8), length (4, at most 60000) |
-| 36   | data         | Mac to PC | request (4), contents |
-| 37   | read failed  | Mac to PC | request (4) |
+| 33   | offer cancel | both      | offer (4): the person went back to the Mac or pressed Escape, or the PC has nothing to offer after all |
+| 34   | offer done   | both      | offer (4): nothing more will be read |
+| 35   | read         | both      | request (4), offer (4), item (4: its place in the list, from 0), offset (8), length (4, at most 60000) |
+| 36   | data         | both      | request (4), contents |
+| 37   | read failed  | both      | request (4) |
 | 40   | edge         | PC to Mac | screen (1), x, y (2 + 2) as in point, dx, dy (2 + 2, signed): the PC's own mouse pushes against the outer edge |
 | 41   | moved        | PC to Mac | screen (1), x, y (2 + 2): the PC's own mouse moved the pointer that the Mac is steering |
 | 42   | move         | PC to Mac | dx, dy (2 + 2, signed) |
 | 43   | back         | PC to Mac | empty: each side gets its own mouse and keyboard back, for example because the PC locks its screen |
 | 44   | capture      | Mac to PC | empty: the PC's mouse and keyboard steer the Mac now, so Windows ignores them |
 | 45   | release      | Mac to PC | screen (1), x, y (2 + 2): they belong to Windows again, and its pointer continues there |
+| 46   | drag edge    | PC to Mac | same as edge, but the person drags files against it |
 | 50   | clip sharing | Mac to PC    | on (1): off until the Mac says otherwise |
 | 51   | clip offer   | both         | clip (4), kind (1: 0 = text, 1 = PNG picture), size (4) |
 | 52   | clip read    | both         | clip (4), offset (4) |
@@ -87,6 +88,13 @@ The Mac first sends only names and sizes, at most 10,000 items. Contents travel 
 drop, when Windows asks for them. The Mac answers only for items of a dropped offer, and only
 by number, so the PC can't ask for any other file. The PC treats names as untrusted: it refuses
 paths such as `../x` and replaces characters that Windows doesn't allow.
+
+From Windows to the Mac, the same messages travel the other way. Each side counts its own offers and requests.
+
+1. The person drags files against an edge (drag edge). If a Mac screen stands there, the Mac answers with capture.
+2. The PC ends its own drag with Escape and sends the list. If the person has let go already, it sends button up instead.
+3. The Mac starts a drag of its own. The person lets go (button up, there's no drop message), and
+   from then on the PC answers questions about these files, until offer done.
 
 ## Clipboard
 
