@@ -49,10 +49,29 @@ internal abstract class OverlayWindow : Form
     /// </summary>
     internal static void PutOnTop(Form window)
     {
-        const uint keepSize = 0x1, keepPlace = 0x2, dontActivate = 0x10;
-        IntPtr topmost = new(-1);
-        SetWindowPos(window.Handle, topmost, 0, 0, 0, 0, keepSize | keepPlace | dontActivate);
+        IntPtr topmost = new(-1), notTopmost = new(-2);
+        PlaceBehind(window, topmost);
+        if (IsTopmost(window)) { return; }
+        // Now and then Windows reports success but leaves the window among the ordinary ones. Asking
+        // again changes nothing. Taking it off the top first does.
+        PlaceBehind(window, notTopmost);
+        PlaceBehind(window, topmost);
     }
+
+    private static bool IsTopmost(Form window)
+    {
+        const int extendedStyle = -20, topmost = 0x8; // GWL_EXSTYLE, WS_EX_TOPMOST
+        return (GetWindowLong(window.Handle, extendedStyle) & topmost) != 0;
+    }
+
+    private static void PlaceBehind(Form window, IntPtr other)
+    {
+        const uint keepSize = 0x1, keepPlace = 0x2, dontActivate = 0x10;
+        SetWindowPos(window.Handle, other, 0, 0, 0, 0, keepSize | keepPlace | dontActivate);
+    }
+
+    [DllImport("user32.dll")]
+    private static extern int GetWindowLong(IntPtr window, int index);
 
     [DllImport("user32.dll")]
     private static extern IntPtr WindowFromPoint(Point point);
