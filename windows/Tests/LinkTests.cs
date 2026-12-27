@@ -104,6 +104,61 @@ public sealed class LinkTests : IDisposable
         Assert.Empty(handler.Log);
     }
 
+    [Fact]
+    public async Task FilesAreOfferedAndReadByNumber()
+    {
+        using FakeMac mac = await ConnectKnownAsync();
+        await mac.SendAsync(Item(7, "Trip/a.txt", 5));
+        await mac.SendAsync(Item(7, "../evil.txt", 5));
+        await mac.SendAsync(new Frame(FrameType.OfferEnd, 0, 0, 0, 7, 0, 0, 0, 2));
+        FileOffer offer = await handler.Offer.Task;
+        Assert.Equal("Trip\\a.txt", Assert.Single(offer.Items).Path);
+        Assert.Equal(1, offer.Skipped);
+
+        Task<string> reading = Task.Run(() =>
+        {
+            byte[] buffer = new byte[10];
+            return System.Text.Encoding.ASCII.GetString(buffer, 0, offer.Open(offer.Items[0]).Read(buffer, 10));
+        });
+        Frame request = await mac.ReadAsync(FrameType.Read);
+        Assert.Equal(new uint[] { 7, 0, 0, 0, 5 }, new[] { 4, 8, 12, 16, 20 }.Select(request.UInt32At));
+        await mac.SendAsync(new Frame(FrameType.Data, request.Payload.Take(4).Concat(new byte[] { 104, 101, 108, 108, 111 }).ToArray()));
+        Assert.Equal("hello", await reading);
+
+        offer.Finish();
+        Assert.Equal(7u, (await mac.ReadAsync(FrameType.OfferDone)).UInt32At(0));
+    }
+
+    [Fact]
+    public async Task ReadingFailsInsteadOfHangingWhenTheMacDisappears()
+    {
+        FileOffer offer;
+        Task<int> reading;
+        using (FakeMac mac = await ConnectKnownAsync())
+        {
+            await mac.SendAsync(Item(1, "a.txt", 5));
+            await mac.SendAsync(new Frame(FrameType.OfferEnd, 0, 0, 0, 1, 0, 0, 0, 1));
+            offer = await handler.Offer.Task;
+            reading = Task.Run(() => offer.Open(offer.Items[0]).Read(new byte[5], 5));
+            await mac.ReadAsync(FrameType.Read);
+        }
+        await Assert.ThrowsAsync<IOException>(() => reading);
+    }
+
+    private async Task<FakeMac> ConnectKnownAsync()
+    {
+        byte[] token = Pairing.RandomSecret();
+        macs.Save(new Guid(MacId), Pairing.Hash(token));
+        FakeMac mac = await FakeMac.ConnectAsync(server.Port);
+        await mac.SendAsync(Hello(1, token));
+        await mac.ReadAsync(FrameType.Welcome);
+        await mac.ReadAsync(FrameType.Screens);
+        return mac;
+    }
+
+    private static Frame Item(byte offer, string path, byte size) => new(FrameType.OfferItem,
+        new byte[] { 0, 0, 0, offer, 0, 0, 0, 0, 0, 0, 0, 0, size }.Concat(System.Text.Encoding.UTF8.GetBytes(path)).ToArray());
+
     private static Frame Hello(byte kind, byte[]? token = null) =>
         new(FrameType.Hello, new[] { Frame.ProtocolVersion, kind }.Concat(MacId).Concat(token ?? Array.Empty<byte>()).ToArray());
 
@@ -185,5 +240,9 @@ public sealed class LinkTests : IDisposable
         public void Button(int button, bool down) { }
         public void Scroll(int dx, int dy) { }
         public void Leave() { }
+        public TaskCompletionSource<FileOffer> Offer { get; } = new();
+        public void BeginFileDrag(FileOffer offer) => Offer.TrySetResult(offer);
+        public void DropFiles(uint offer) { }
+        public void CancelFileDrag(uint offer) { }
     }
 }

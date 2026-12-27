@@ -35,6 +35,10 @@ public interface ILinkHandler
     void Key(ushort code, bool isExtended, bool down);
     /// <summary>A finished symbol, whatever key would type it here.</summary>
     void Text(string text);
+    /// <summary>The person drags these files over from the Mac and still holds them.</summary>
+    void BeginFileDrag(FileOffer offer);
+    void DropFiles(uint offer);
+    void CancelFileDrag(uint offer);
     /// <summary>The pointer is back on the Mac, so every key and button must be let go.</summary>
     void Leave();
 }

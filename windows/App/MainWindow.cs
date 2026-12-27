@@ -18,6 +18,7 @@ internal sealed class MainWindow : Form, ILinkHandler
     private static readonly TimeSpan PairingTime = TimeSpan.FromMinutes(2);
 
     private readonly InputController input = new();
+    private readonly FileDragger dragger;
     private readonly Label address = new();
     private readonly Label status = new();
     private readonly Label code = new();
@@ -29,6 +30,7 @@ internal sealed class MainWindow : Form, ILinkHandler
 
     public MainWindow()
     {
+        dragger = new FileDragger(input, text => OnWindow(() => status.Text = text));
         Text = "InterTwin";
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
@@ -99,6 +101,7 @@ internal sealed class MainWindow : Form, ILinkHandler
 
     public void Disconnected()
     {
+        dragger.CancelAny();
         input.Release();
         OnWindow(() => status.Text = "Not connected.");
     }
@@ -111,6 +114,9 @@ internal sealed class MainWindow : Form, ILinkHandler
     void ILinkHandler.Key(ushort code, bool isExtended, bool down) => input.Key(code, isExtended, down);
     void ILinkHandler.Text(string text) => input.Text(text);
     void ILinkHandler.Leave() => input.Release();
+    void ILinkHandler.BeginFileDrag(FileOffer offer) => dragger.Begin(offer);
+    void ILinkHandler.DropFiles(uint offer) => dragger.Drop(offer);
+    void ILinkHandler.CancelFileDrag(uint offer) => dragger.Cancel(offer);
 
     protected override void OnHandleCreated(EventArgs e)
     {
@@ -123,6 +129,7 @@ internal sealed class MainWindow : Form, ILinkHandler
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         SystemEvents.DisplaySettingsChanged -= OnDisplaysChanged;
+        dragger.Dispose();
         input.Release();
         base.OnFormClosing(e);
     }

@@ -54,4 +54,23 @@ internal sealed class Handler : ILinkHandler
     public void Button(int button, bool down) { }
     public void Scroll(int dx, int dy) { }
     public void Leave() { }
+
+    // Plays Explorer: reads everything after the drop, and reports a checksum per file.
+    private FileOffer? held;
+    public void BeginFileDrag(FileOffer offer) => held = offer;
+    public void CancelFileDrag(uint offer) => Report("cancelled");
+    public void DropFiles(uint id) => Task.Run(() =>
+    {
+        FileOffer offer = held!;
+        List<string> results = [];
+        foreach (OfferedItem item in offer.Items)
+        {
+            if (item.IsFolder) { results.Add(item.Path); continue; }
+            byte[] contents = new byte[item.Size];
+            int read = offer.Open(item).Read(contents, contents.Length);
+            results.Add($"{item.Path} {read} {Convert.ToHexString(Pairing.Hash(contents))[..8]}");
+        }
+        offer.Finish();
+        Report(string.Join(";", results));
+    });
 }

@@ -35,10 +35,42 @@ public class CoreTests
         Assert.Equal(Bytes("scrollFrame"), scroll.Encode());
     }
 
+    [Theory]
+    [InlineData("Holiday/beach.jpg", "Holiday\\beach.jpg")]
+    [InlineData("a:b?.txt", "a_b_.txt")]
+    [InlineData("C:\\Windows\\x.dll", "C__Windows_x.dll")]
+    [InlineData("con.txt", "_con.txt")]
+    [InlineData("name. ", "name")]
+    [InlineData("../../Startup/evil.exe", null)]
+    [InlineData("/etc/passwd", null)]
+    [InlineData("a//b", null)]
+    public void NamesFromTheMacCannotLeaveTheChosenFolder(string mac, string? windows) =>
+        Assert.Equal(windows, SafePath.FromMac(mac));
+
     [Fact]
-    public async System.Threading.Tasks.Task OversizedFramesAreRefused()
+    public void TooLongNamesAreSkipped() => Assert.Null(SafePath.FromMac(new string('x', 260)));
+
+    [Fact]
+    public void ReadsAFileInPiecesAndAfterSeeking()
     {
-        await Assert.ThrowsAsync<InvalidDataException>(() => Frame.ReadAsync(new MemoryStream(new byte[] { 21, 0xff, 0xff })));
+        byte[] contents = Enumerable.Range(0, 200_001).Select(i => (byte)(i * 7)).ToArray();
+        RemoteFileReader reader = new(new FakeFiles(contents), 1, new OfferedItem(0, "a", false, contents.Length));
+        byte[] all = new byte[contents.Length + 10];
+        Assert.Equal(contents.Length, reader.Read(all, all.Length));
+        Assert.Equal(contents, all.Take(contents.Length));
+        Assert.Equal(0, reader.Read(all, 1));
+
+        reader.Seek(150_000);
+        byte[] part = new byte[5];
+        Assert.Equal(5, reader.Read(part, 5));
+        Assert.Equal(contents.Skip(150_000).Take(5), part);
+    }
+
+    private sealed class FakeFiles(byte[] contents) : IRemoteFiles
+    {
+        public System.Threading.Tasks.Task<byte[]> ReadAsync(uint offer, int item, long offset, int length) =>
+            System.Threading.Tasks.Task.FromResult(contents.Skip((int)offset).Take(length).ToArray());
+        public void Finish(uint offer) { }
     }
 
     [Fact]

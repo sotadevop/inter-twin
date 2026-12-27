@@ -15,6 +15,7 @@ internal sealed class InputController
     private readonly HashSet<(ushort Code, bool IsExtended)> keys = new();
     private IReadOnlyList<ScreenInfo> screens = Displays.List();
     private bool isHere;
+    private bool isDragPressed;
 
     /// <summary>Must be the same list, in the same order, that the Mac received last.</summary>
     public IReadOnlyList<ScreenInfo> RefreshScreens()
@@ -34,13 +35,40 @@ internal sealed class InputController
             // A monitor can disappear while a message is on its way.
             if (!isHere || screen >= screens.Count) { return; }
             (int pixelX, int pixelY) = screens[screen].PixelAt(x, y);
-
-            // SendInput wants positions as 0 to 65535 across all monitors together.
-            Rectangle all = SystemInformation.VirtualScreen;
-            NativeInput.Mouse(NativeInput.Move | NativeInput.Absolute | NativeInput.AllScreens,
-                (int)Math.Round((pixelX - all.Left) * 65535.0 / (all.Width - 1)),
-                (int)Math.Round((pixelY - all.Top) * 65535.0 / (all.Height - 1)));
+            MoveTo(pixelX, pixelY);
         }
+    }
+
+    /// <summary>Presses the left button exactly there, even if the pointer has moved on in the meantime.</summary>
+    public void PressForDrag(Point pixel)
+    {
+        lock (gate)
+        {
+            Point now = Cursor.Position;
+            MoveTo(pixel.X, pixel.Y);
+            NativeInput.Mouse(NativeInput.LeftDown);
+            isDragPressed = true;
+            MoveTo(now.X, now.Y);
+        }
+    }
+
+    public void ReleaseAfterDrag()
+    {
+        lock (gate)
+        {
+            if (!isDragPressed) { return; }
+            isDragPressed = false;
+            NativeInput.Mouse(NativeInput.LeftUp);
+        }
+    }
+
+    private static void MoveTo(int x, int y)
+    {
+        // SendInput wants positions as 0 to 65535 across all monitors together.
+        Rectangle all = SystemInformation.VirtualScreen;
+        NativeInput.Mouse(NativeInput.Move | NativeInput.Absolute | NativeInput.AllScreens,
+            (int)Math.Round((x - all.Left) * 65535.0 / (all.Width - 1)),
+            (int)Math.Round((y - all.Top) * 65535.0 / (all.Height - 1)));
     }
 
     public void Button(int button, bool down)

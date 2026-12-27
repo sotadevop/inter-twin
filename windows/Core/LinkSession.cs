@@ -27,6 +27,8 @@ internal sealed class LinkSession : IDisposable
     private readonly Timer watchdog;
     private readonly object pairingGate = new();
 
+    private readonly IncomingFiles files;
+
     private long lastHeard = DateTime.UtcNow.Ticks;
     private Guid mac;
     private byte[]? pcNonce;
@@ -43,6 +45,7 @@ internal sealed class LinkSession : IDisposable
         this.macs = macs;
         this.handler = handler;
         stream = new SslStream(client.GetStream(), leaveInnerStreamOpen: false);
+        files = new IncomingFiles(SendAsync);
         watchdog = new Timer(_ => CloseIfSilent(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
     }
 
@@ -59,6 +62,7 @@ internal sealed class LinkSession : IDisposable
 
     public void Close()
     {
+        files.Close();
         try { closed.Cancel(); } catch (ObjectDisposedException) { }
         client.Close();
     }
@@ -237,6 +241,24 @@ internal sealed class LinkSession : IDisposable
             case FrameType.Text:
                 if (frame.Payload.Length % 2 != 0) { throw new InvalidDataException("Broken text."); }
                 handler.Text(Encoding.BigEndianUnicode.GetString(frame.Payload));
+                break;
+            case FrameType.OfferItem:
+                files.AddItem(frame);
+                break;
+            case FrameType.OfferEnd:
+                handler.BeginFileDrag(files.Complete(frame));
+                break;
+            case FrameType.Drop:
+                handler.DropFiles(frame.Expect(4).UInt32At(0));
+                break;
+            case FrameType.OfferCancel:
+                handler.CancelFileDrag(frame.Expect(4).UInt32At(0));
+                break;
+            case FrameType.Data:
+                files.Receive(frame);
+                break;
+            case FrameType.ReadFailed:
+                files.ReceiveFailure(frame);
                 break;
             case FrameType.Leave:
                 frame.Expect(0);
