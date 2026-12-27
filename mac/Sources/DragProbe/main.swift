@@ -23,9 +23,9 @@ files = IncomingFiles { frame in
 }
 func offer(_ id: UInt32, _ name: String) -> RemoteOffer {
     var c = OfferCollector()
-    func add(_ path: String, _ folder: Bool) { try! c.add(Frame(.offerItem, Frame.bytes(id) + Data([folder ? 1 : 0]) + Frame.bytes(0) + Frame.bytes(folder ? 0 : 200_000) + Data(path.utf8))) }
+    func add(_ path: String, _ folder: Bool) { try! c.add(Frame(.offerItem, Frame.bytes(id) + Data([folder ? 1 : 0]) + Frame.bytes(UInt32(0)) + Frame.bytes(UInt32(folder ? 0 : 200_000)) + Data(path.utf8))) }
     add("\(name).txt", false); add("\(name) folder", true); add("\(name) folder/inside.txt", false)
-    return try! c.complete(Frame(.offerEnd, Frame.bytes(id) + Frame.bytes(3)), files: files)
+    return try! c.complete(Frame(.offerEnd, Frame.bytes(id) + Frame.bytes(UInt32(3))), files: files)
 }
 let guest = GuestControl()
 guest.layout = layout
