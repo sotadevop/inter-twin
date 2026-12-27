@@ -48,7 +48,9 @@ certificate, so that macOS recognises InterTwin after an update. Then build and 
     mac/make-identity.sh
     mac/make-app.sh --install
 
-The app is then in the Applications folder of your account. For a quick try without installing,
+The app is then in the Applications folder of your account. `mac/make-dmg.sh` packs the
+built app into `InterTwin.dmg`. Build it on the same Mac each time: another certificate would make
+macOS forget the permissions. For a quick try without installing,
 `swift run --package-path mac InterTwin` works too, but then Windows can't steer the Mac.
 
 macOS asks whether InterTwin may use the local network. To steer the Mac from Windows, click
