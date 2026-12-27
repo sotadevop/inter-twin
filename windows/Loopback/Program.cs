@@ -66,6 +66,9 @@ internal sealed class Handler : ILinkHandler
     public void Button(int button, bool down) { }
     public void Scroll(int dx, int dy) { }
     public void Leave() { }
+    public void ShareClipboard(bool isOn) { }
+    // Sends the same thing back, so the Mac test can compare it.
+    public void ClipReceived(Clip clip) => Server?.OfferClip(clip);
     // Plays the mouse and keyboard of the PC, so the Mac test sees real messages.
     public void Capture()
     {

@@ -3,7 +3,7 @@
 Use a Mac and a Windows PC side by side as if they were one computer. Push the pointer
 over the edge of a Mac screen and it continues on the Windows screen that stands there.
 
-## What works in version 0.5
+## What works in version 0.6
 
 - The Mac's trackpad and keyboard steer Windows while the pointer is there.
 - **The way back:** the mouse and keyboard of the PC steer the Mac too. Push the Windows pointer
@@ -14,6 +14,8 @@ over the edge of a Mac screen and it continues on the Windows screen that stands
 - An optional protection for the menu bar: cross only after a short push at the top edge.
 - **Files:** drag files or folders over the edge, keep holding, and drop them into any Explorer
   folder. They are copied, so the originals stay on the Mac. Escape or going back cancels.
+- **Shared clipboard:** copy text or a picture on one computer, paste it on the other. It's off until
+  you turn it on in the Mac window, see below.
 - Pairing with a 6-digit code, then an encrypted connection.
 
 Not there yet: dragging files from Windows to the Mac.
@@ -93,6 +95,16 @@ is nothing to install.
 - After Alt-Tab on Windows, each computer has its own pointer again until you next cross an edge.
 - Caps Lock and media keys aren't passed on to the Mac.
 
+## The shared clipboard
+
+- What you copied goes along when the pointer goes to the other computer, not before.
+- To paste on Windows what you copied on the Mac, macOS has to let InterTwin read the clipboard: System
+  Settings > Privacy & Security > Paste from Other Apps. The other direction works without it.
+- What a password manager marks as private stays where it is. **A password you copy from anywhere else,
+  such as a note, does go along.** That's why the clipboard is off at first.
+- What arrives stays out of the Windows clipboard history, Microsoft's cloud, and Apple's Universal Clipboard.
+- Copied files don't go along. Drag them instead.
+
 ## Security
 
 - Nothing is accepted without pairing, and pairing only works for 2 minutes after a click.
@@ -102,8 +114,8 @@ is nothing to install.
 - Recorded traffic stays secret even if someone steals a key later, because each connection makes new keys.
 - The Mac accepts only the certificate it saw during pairing. The PC accepts only the token it gave out.
 - Windows encrypts its saved keys for your user account.
-- **Known limit:** the Mac keeps its token in a file that only your account can read, not in
-  the keychain. The keychain needs a signed app, which comes with a later version.
+- The Mac keeps its token in the login keychain. InterTwin's certificate isn't from Apple, so macOS asks
+  for your Mac password at the first connection after each update. Only enter it right after an update.
 - The PC can read only files you dropped there, and only until they are copied. It asks by number,
   never by path. Windows checks all names, so a file can't end up outside the folder you chose.
 - Files that the Mac downloaded from the internet count as downloads on Windows too, so Windows warns

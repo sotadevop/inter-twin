@@ -5,6 +5,7 @@ public enum FrameType: UInt8, Sendable {
     case screens = 19, enter, point, button, scroll, leave, key, text
     case offerItem = 30, offerEnd, drop, offerCancel, offerDone, read, data, readFailed
     case edge = 40, moved, move, back, capture, release
+    case clipSharing = 50, clipOffer, clipRead, clipData
 }
 
 public enum RejectReason: UInt8, Sendable {
@@ -17,7 +18,7 @@ public enum ProtocolError: Error {
 
 /// One message of the protocol described in protocol/README.md.
 public struct Frame: Equatable, Sendable {
-    public static let protocolVersion: UInt8 = 5
+    public static let protocolVersion: UInt8 = 6
     public static let maxPayload = 65535
     static let headerSize = 3
 

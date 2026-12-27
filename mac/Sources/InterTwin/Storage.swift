@@ -2,9 +2,7 @@ import Foundation
 import InterTwinCore
 
 /// Keeps the settings in ~/Library/Application Support/InterTwin, readable only by your account.
-///
-/// The keychain would be the better place for the token, but it ties access to a stable code
-/// signature, which a version started with `swift run` doesn't have. See the README.
+/// The secret part, the pairing, is in the keychain.
 struct Storage {
     private let folder = URL.applicationSupportDirectory.appending(path: "InterTwin", directoryHint: .isDirectory)
     private var file: URL { folder.appending(path: "settings.json") }

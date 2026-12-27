@@ -25,6 +25,8 @@ final class PointerCapture {
     var ping: (() -> Void)?
     /// Called before the pointer goes to Windows, with the place where it arrives.
     var willCross: ((PCPosition) -> Void)?
+    /// Called when the pointer is on Windows, whichever mouse brought it there.
+    var didArrive: (() -> Void)?
     /// Called after the trackpad brought the pointer back to the Mac, with the place where it is.
     var didReturn: ((CGPoint) -> Void)?
     /// Called when a mouse or trackpad of this Mac moves the pointer on the Mac.
@@ -156,6 +158,7 @@ final class PointerCapture {
         NSApp.activate(ignoringOtherApps: true)
         timer.mark("activation asked")
         freeze()
+        didArrive?()
     }
 
     /// The PC's own mouse moved the pointer that the Mac is steering over there.

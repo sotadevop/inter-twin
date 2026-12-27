@@ -84,6 +84,28 @@ final class LinkTests: XCTestCase {
         link?.close()
     }
 
+    func testCopiedThingsGoBothWays() throws {
+        let macID = Pairing.randomBytes(Pairing.macIDSize)
+        let known = try pair(macID)
+        let picture = Clip(.png, Data((0..<1_000_001).map { UInt8(truncatingIfNeeded: $0 &* 7) }))
+        let returned = expectation(description: "the PC sent the same thing back")
+        var link: Link?
+        link = Link(host: "127.0.0.1", port: try port(), macID: macID, known: known) { event in
+            switch event {
+            case .ready:
+                link?.sharesClipboard = true
+                link?.offer(picture)
+            case .clip(let clip):
+                XCTAssertEqual(clip, picture)
+                returned.fulfill()
+            default: break
+            }
+        }
+        link?.start()
+        wait(for: [returned], timeout: 15)
+        link?.close()
+    }
+
     private func pair(_ macID: Data) throws -> PairedPC {
         var saved: PairedPC?
         let ready = expectation(description: "paired and ready")

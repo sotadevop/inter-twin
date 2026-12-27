@@ -288,6 +288,8 @@ public sealed class LinkTests : IDisposable
         public void Button(int button, bool down) { }
         public void Scroll(int dx, int dy) { }
         public void Leave() { }
+        public void ShareClipboard(bool isOn) { }
+        public void ClipReceived(Clip clip) { }
         public void Capture() { }
         public void EndCapture(int screen, ushort x, ushort y) { }
         public TaskCompletionSource<FileOffer> Offer { get; } = new();
