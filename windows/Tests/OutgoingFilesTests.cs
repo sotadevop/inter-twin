@@ -62,6 +62,7 @@ public sealed class OutgoingFilesTests : IDisposable
         Assert.Equal(FrameType.ReadFailed, Next().Type);
     }
 
+#if NET // .NET Framework has no function to create links
     [Fact]
     public void LeavesLinksOut()
     {
@@ -69,6 +70,7 @@ public sealed class OutgoingFilesTests : IDisposable
         catch (IOException) { return; } // Windows only lets administrators and developers create links
         Assert.Equal(new[] { "Trip", "Trip/a.txt" }, Offer());
     }
+#endif
 
     [Fact]
     public void NothingToOfferIsSaidAtOnce()
