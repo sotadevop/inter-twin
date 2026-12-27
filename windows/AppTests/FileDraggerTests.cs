@@ -19,24 +19,29 @@ public sealed class FileDraggerTests : IDisposable
     private readonly NoFiles files = new();
     private readonly TaskCompletionSource<bool> hovered = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource<bool> dropped = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly Form target = new()
-    {
-        AllowDrop = true, TopMost = true, FormBorderStyle = FormBorderStyle.None,
-        StartPosition = FormStartPosition.Manual, Bounds = new Rectangle(300, 300, 300, 300),
-    };
+    private Form? target;
 
     public FileDraggerTests()
     {
         dragger = new FileDragger(input, _ => { });
-        target.DragEnter += (_, e) =>
-        {
-            e.Effect = DragDropEffects.Copy;
-            hovered.TrySetResult(true);
-        };
-        target.DragDrop += (_, e) => dropped.TrySetResult(e.Data.GetDataPresent("FileGroupDescriptorW"));
         TaskCompletionSource<bool> shown = new();
-        target.Shown += (_, _) => shown.TrySetResult(true);
-        Thread thread = new(() => Application.Run(target)) { IsBackground = true };
+        Thread thread = new(() =>
+        {
+            // Must be created here: a window made on the test's own thread would make "await" wait forever.
+            target = new Form
+            {
+                AllowDrop = true, TopMost = true, FormBorderStyle = FormBorderStyle.None,
+                StartPosition = FormStartPosition.Manual, Bounds = new Rectangle(300, 300, 300, 300),
+            };
+            target.DragEnter += (_, e) =>
+            {
+                e.Effect = DragDropEffects.Copy;
+                hovered.TrySetResult(true);
+            };
+            target.DragDrop += (_, e) => dropped.TrySetResult(e.Data.GetDataPresent("FileGroupDescriptorW"));
+            target.Shown += (_, _) => shown.TrySetResult(true);
+            Application.Run(target);
+        }) { IsBackground = true };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         Assert.True(shown.Task.Wait(Limit), "The test window didn't open.");
@@ -46,7 +51,7 @@ public sealed class FileDraggerTests : IDisposable
     public void Dispose()
     {
         dragger.Dispose();
-        target.BeginInvoke(new Action(target.Close));
+        target!.BeginInvoke(new Action(target.Close));
     }
 
     [Fact]

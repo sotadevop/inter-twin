@@ -35,7 +35,11 @@ internal sealed class Handler : ILinkHandler
     public LinkServer? Server { get; set; }
 
     public Task<bool> ConfirmCodeAsync(string code, CancellationToken cancelled) => Task.FromResult(true);
-    public void Connected() => Console.WriteLine("connected");
+    public void Connected()
+    {
+        Console.WriteLine("connected");
+        Server?.OpenPairing(TimeSpan.FromSeconds(5)); // each pairing uses the slot up, and the next test needs one
+    }
     public void Disconnected() => Console.WriteLine("disconnected");
     public IReadOnlyList<ScreenInfo> Screens() => [new ScreenInfo("test", label, 0, 0, 1920, 1080, 1.5)];
     public void Enter() { }
