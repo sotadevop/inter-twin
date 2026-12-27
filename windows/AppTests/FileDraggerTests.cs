@@ -19,6 +19,7 @@ public sealed class FileDraggerTests : IDisposable
     private readonly NoFiles files = new();
     private readonly TaskCompletionSource<bool> hovered = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource<bool> dropped = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly Thread targetThread;
     private Form? target;
     private string report = "";
 
@@ -26,7 +27,7 @@ public sealed class FileDraggerTests : IDisposable
     {
         dragger = new FileDragger(input, text => report += text + " ");
         TaskCompletionSource<bool> shown = new();
-        Thread thread = new(() =>
+        targetThread = new Thread(() =>
         {
             // Must be created here: a window made on the test's own thread would make "await" wait forever.
             target = new Target { AllowDrop = true, Bounds = new Rectangle(300, 300, 300, 300) };
@@ -39,8 +40,8 @@ public sealed class FileDraggerTests : IDisposable
             target.Shown += (_, _) => shown.TrySetResult(true);
             Application.Run(target);
         }) { IsBackground = true };
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
+        targetThread.SetApartmentState(ApartmentState.STA);
+        targetThread.Start();
         Assert.True(shown.Task.Wait(Limit), "The test window didn't open.");
         input.Enter();
     }
@@ -49,6 +50,7 @@ public sealed class FileDraggerTests : IDisposable
     {
         dragger.Dispose();
         target!.BeginInvoke(new Action(target.Close));
+        targetThread.Join(Limit);
     }
 
     [Fact]

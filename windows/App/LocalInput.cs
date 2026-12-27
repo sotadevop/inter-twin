@@ -21,7 +21,10 @@ internal sealed class LocalInput : IDisposable
     private const int KeyboardHook = 13; // WH_KEYBOARD_LL
     private const int MouseHook = 14;    // WH_MOUSE_LL
 
+    private static readonly TimeSpan ExitLimit = TimeSpan.FromSeconds(3);
+
     private readonly Action<Frame> send;
+    private readonly Thread thread;
     private readonly LocalPointer pointer;
     private readonly LocalKeys keys;
     // Kept in fields, because Windows holds on to them without .NET knowing.
@@ -40,7 +43,7 @@ internal sealed class LocalInput : IDisposable
         onMouse = HandleMouse;
         onKeyboard = HandleKeyboard;
         // Windows waits for the hook before it moves the pointer, so nothing else may run on this thread.
-        Thread thread = new(Run) { IsBackground = true, Name = "Local input", Priority = ThreadPriority.Highest };
+        thread = new Thread(Run) { IsBackground = true, Name = "Local input", Priority = ThreadPriority.Highest };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         isReady.Wait();
@@ -89,6 +92,7 @@ internal sealed class LocalInput : IDisposable
     {
         Stop();
         OnThread(Application.ExitThread);
+        thread.Join(ExitLimit); // a window that is still open while the program ends can crash it
     }
 
     private void Run()

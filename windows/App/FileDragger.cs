@@ -20,6 +20,7 @@ internal sealed class FileDragger : IDisposable
 {
     private static readonly TimeSpan StartLimit = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan PressLimit = TimeSpan.FromMilliseconds(200);
+    private static readonly TimeSpan ExitLimit = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan RetryBreak = TimeSpan.FromMilliseconds(15);
     /// <summary>Windows needs a moment after the start before it notices that the button was let go.</summary>
     private static readonly TimeSpan SettleTime = TimeSpan.FromMilliseconds(80);
@@ -73,6 +74,7 @@ internal sealed class FileDragger : IDisposable
         CancelAny();
         isReady.Wait();
         carrier!.BeginInvoke(new Action(Application.ExitThread));
+        thread.Join(ExitLimit); // a window that is still open while the program ends can crash it
     }
 
     private void Run()
