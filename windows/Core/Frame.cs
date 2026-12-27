@@ -17,7 +17,7 @@ public enum RejectReason : byte { Version = 1, UnknownMac = 2, PairingClosed = 3
 /// <summary>One message of the protocol described in protocol/README.md.</summary>
 public sealed class Frame
 {
-    public const byte ProtocolVersion = 4;
+    public const byte ProtocolVersion = 5;
     public const int MaxPayload = 65535;
     private const int HeaderSize = 3;
 

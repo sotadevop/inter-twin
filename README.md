@@ -3,11 +3,13 @@
 Use a Mac and a Windows PC side by side as if they were one computer. Push the pointer
 over the edge of a Mac screen and it continues on the Windows screen that stands there.
 
-## What works in version 0.4
+## What works in version 0.5
 
 - The Mac's trackpad and keyboard steer Windows while the pointer is there.
 - **The way back:** the mouse and keyboard of the PC steer the Mac too. Push the Windows pointer
   over an edge where a Mac screen stands. This needs a permission, see below.
+- **One pointer:** both mice and both keyboards work where the pointer is. The other one is hidden.
+- Both computers may have different keyboard layouts. You get the letter that's on the key you press.
 - **Screen placement:** drag the screens in the Mac window to where they stand on your desk.
 - An optional protection for the menu bar: cross only after a short push at the top edge.
 - **Files:** drag files or folders over the edge, keep holding, and drop them into any Explorer
@@ -88,6 +90,7 @@ is nothing to install.
 
 - While a program that runs as administrator is in front, Windows hides mouse and keyboard from
   InterTwin, so you can't cross over from there.
+- After Alt-Tab on Windows, each computer has its own pointer again until you next cross an edge.
 - Caps Lock and media keys aren't passed on to the Mac.
 
 ## Security

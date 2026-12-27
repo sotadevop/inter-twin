@@ -40,27 +40,59 @@ final class GuestTests: XCTestCase {
         guard case .backToPC = pointer.move(by: CGVector(dx: 0, dy: -25), in: layout, staysOnMac: false) else { return XCTFail("too late") }
     }
 
+    private func keyCode(_ keys: inout GuestKeys, _ code: UInt16, extended: Bool = false, _ plain: Character? = nil, _ typed: Character? = nil) -> CGKeyCode? {
+        guard case .press(let stroke) = keys.keyDown(code, extended: extended, plain: plain?.utf16.first ?? 0, typed: typed?.utf16.first ?? 0)
+        else { return nil }
+        return stroke.keyCode
+    }
+
     func testControlCBecomesCommandC() {
-        var keys = GuestKeys(isISOKeyboard: true)
-        XCTAssertEqual(keys.key(0x1D, extended: false, down: true)?.keyCode, 55)
-        let c = keys.key(0x2E, extended: false, down: true)
-        XCTAssertEqual(c?.keyCode, 8)
-        XCTAssertEqual(c?.flags.contains(.maskCommand), true)
-        XCTAssertEqual(keys.key(0x2E, extended: false, down: true)?.isRepeat, true)
+        var keys = GuestKeys(isISOKeyboard: true, layout: nil)
+        XCTAssertEqual(keyCode(&keys, 0x1D), 55)
+        guard case .press(let c) = keys.keyDown(0x2E, extended: false) else { return XCTFail("no key") }
+        XCTAssertEqual(c.keyCode, 8)
+        XCTAssertTrue(c.flags.contains(.maskCommand))
+        guard case .press(let again) = keys.keyDown(0x2E, extended: false) else { return XCTFail("no key") }
+        XCTAssertTrue(again.isRepeat)
         let released = keys.releaseAll()
         XCTAssertEqual(released.map(\.keyCode), [8, 55]) // the shortcut ends before Command does
         XCTAssertEqual(released.last?.flags, [])
-        XCTAssertNil(keys.key(0x2E, extended: false, down: false))
+        XCTAssertNil(keys.keyUp(0x2E, extended: false))
     }
 
     func testKeysThatDifferBetweenKeyboards() {
-        var iso = GuestKeys(isISOKeyboard: true), ansi = GuestKeys(isISOKeyboard: false)
-        XCTAssertEqual(iso.key(0x56, extended: false, down: true)?.keyCode, 50)
-        XCTAssertEqual(iso.key(0x29, extended: false, down: true)?.keyCode, 10)
-        XCTAssertEqual(ansi.key(0x29, extended: false, down: true)?.keyCode, 50)
-        XCTAssertEqual(iso.key(0x4B, extended: true, down: true)?.keyCode, 123) // arrow
-        XCTAssertEqual(iso.key(0x4B, extended: false, down: true)?.keyCode, 86) // number pad
-        XCTAssertNil(iso.key(0x7F, extended: false, down: true))
+        var iso = GuestKeys(isISOKeyboard: true, layout: nil), ansi = GuestKeys(isISOKeyboard: false, layout: nil)
+        XCTAssertEqual(keyCode(&iso, 0x56), 50)
+        XCTAssertEqual(keyCode(&iso, 0x29), 10)
+        XCTAssertEqual(keyCode(&ansi, 0x29), 50)
+        XCTAssertEqual(keyCode(&iso, 0x4B, extended: true), 123) // arrow
+        XCTAssertEqual(keyCode(&iso, 0x4B), 86) // number pad
+        XCTAssertNil(keyCode(&iso, 0x7F))
+    }
+
+    /// A PC with a German keyboard types on a Mac with an American one.
+    func testLettersGoByWhatTheyMean() throws {
+        let american = try XCTUnwrap(KeyboardLayout.named("com.apple.keylayout.US"))
+        var keys = GuestKeys(isISOKeyboard: true, layout: american)
+        XCTAssertEqual(keyCode(&keys, 0x15, "z", "z"), 6) // the key next to X, where Z is on the Mac
+        XCTAssertEqual(keys.keyUp(0x15, extended: false)?.keyCode, 6)
+        XCTAssertEqual(keys.keyDown(0x1A, extended: false, plain: 0xFC, typed: 0xFC), .type("\u{FC}")) // no such key here
+        XCTAssertNil(keys.keyUp(0x1A, extended: false))
+        XCTAssertEqual(keyCode(&keys, 0x2A), 56)
+        XCTAssertEqual(keyCode(&keys, 0x15, "z", "Z"), 6)
+        XCTAssertEqual(keys.keyDown(0x08, extended: false, plain: 0x37, typed: 0x2F), .type("/")) // Shift-7
+    }
+
+    func testKnowsTheLayoutsOfMacOS() throws {
+        let german = try XCTUnwrap(KeyboardLayout.named("com.apple.keylayout.German"))
+        XCTAssertEqual(german.position(of: 0x79), 6) // y
+        XCTAssertEqual(german.typed(16, shift: true), "Z")
+        XCTAssertNotNil(KeyboardLayout.current())
+    }
+
+    func testTheTrackpadCanBringThePCAlong() {
+        var pointer = GuestPointer(at: CGPoint(x: 10, y: 10), protectsMenuBar: false)
+        XCTAssertEqual(pointer.move(by: CGVector(dx: 5, dy: 5), in: layout, staysOnMac: false), .onMac(CGPoint(x: 15, y: 15)))
     }
 
     func testRefusesBrokenInput() throws {

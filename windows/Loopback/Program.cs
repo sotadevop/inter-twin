@@ -21,6 +21,13 @@ while (true)
     await Task.Delay(500);
 }
 
+/// <summary>A key at the position of A that types Q, as on a French keyboard.</summary>
+internal sealed class French : IKeyboardLayout
+{
+    public ushort PositionOf(char symbol) => 0;
+    public string Typed(ushort code, bool shift, bool altGr = false) => "q";
+}
+
 internal sealed class Macs : IPairedMacs
 {
     private readonly ConcurrentDictionary<Guid, byte[]> saved = new();
@@ -43,7 +50,7 @@ internal sealed class Handler : ILinkHandler
     public void Disconnected() => Console.WriteLine("disconnected");
     public IReadOnlyList<ScreenInfo> Screens() => [new ScreenInfo("test", label, 0, 0, 1920, 1080, 1.5)];
     public void Enter() { }
-    public void Key(ushort code, bool isExtended, bool down) { }
+    public void Key(ushort code, bool isExtended, bool down, char plain, char typed) => Report($"key {code} {plain} {typed}");
 
     // Reports back what arrived, so the Mac test can check it.
     public void Point(int screen, ushort x, ushort y) => Report($"point {screen} {x} {y}");
@@ -65,7 +72,7 @@ internal sealed class Handler : ILinkHandler
         pointer.Capture();
         pointer.Moved(10, -2, 0, 0);
         pointer.Button(0, down: true);
-        new LocalKeys(frame => Server?.SendInput(frame)).Key(0x1E, false, down: true, isCaptured: true, () => "");
+        new LocalKeys(frame => Server?.SendInput(frame)).Key(0x1E, false, down: true, isCaptured: true, new French());
     }
     public void EndCapture(int screen, ushort x, ushort y) => Report($"released {screen} {x} {y}");
 

@@ -35,12 +35,14 @@ final class LinkTests: XCTestCase {
             } else if screens[0].label == "text \u{20AC}" {
                 second?.send(Frame(.capture))
             } else if screens[0].label == "released 0 7 8" {
+                second?.send(.key(0x15, extended: false, down: true, plain: 0x7A, typed: 0x5A))
+            } else if screens[0].label == "key 21 z Z" {
                 answered.fulfill()
             }
         }
         second?.start()
         wait(for: [answered], timeout: 15)
-        XCTAssertEqual(inputs, [.move(CGVector(dx: 10, dy: -2)), .button(0, down: true), .key(0x1E, extended: false, down: true)])
+        XCTAssertEqual(inputs, [.move(CGVector(dx: 10, dy: -2)), .button(0, down: true), .key(0x1E, extended: false, down: true, plain: 0x71, typed: 0x71)])
         second?.close()
     }
 

@@ -242,9 +242,10 @@ internal sealed class LinkSession : IDisposable
                 handler.Scroll(frame.Int16At(0), frame.Int16At(2));
                 break;
             case FrameType.Key:
-                frame.Expect(3);
+                frame.Expect(7);
                 if (frame.UInt16At(1) is 0 or > 0x7F) { throw new InvalidDataException("Unknown key."); }
-                handler.Key(frame.UInt16At(1), (frame.Payload[0] & 2) != 0, (frame.Payload[0] & 1) != 0);
+                handler.Key(frame.UInt16At(1), (frame.Payload[0] & 2) != 0, (frame.Payload[0] & 1) != 0,
+                    (char)frame.UInt16At(3), (char)frame.UInt16At(5));
                 break;
             case FrameType.Text:
                 if (frame.Payload.Length % 2 != 0) { throw new InvalidDataException("Broken text."); }

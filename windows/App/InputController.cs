@@ -12,7 +12,7 @@ internal sealed class InputController
 {
     private readonly object gate = new();
     private readonly HashSet<int> buttons = new();
-    private readonly HashSet<(ushort Code, bool IsExtended)> keys = new();
+    private readonly RemoteKeys keys = new(NativeInput.Key, NativeInput.Text);
     private IReadOnlyList<ScreenInfo> screens = Displays.List();
     private bool isHere;
     private bool isDragPressed;
@@ -107,17 +107,17 @@ internal sealed class InputController
         }
     }
 
-    public void Key(ushort code, bool isExtended, bool down)
+    /// <param name="code">The position of the key (scan code).</param>
+    /// <param name="isExtended">Tells keys with the same code apart, such as left and right Alt.</param>
+    /// <param name="down">False when the key is let go.</param>
+    /// <param name="plain">What the key types on the Mac without any modifiers, or 0.</param>
+    /// <param name="typed">What the person typed with it, or 0.</param>
+    public void Key(ushort code, bool isExtended, bool down, char plain, char typed)
     {
         lock (gate)
         {
-            if (down)
-            {
-                if (!isHere) { return; }
-                keys.Add((code, isExtended)); // a second "down" is a key repeat and goes through too
-            }
-            else if (!keys.Remove((code, isExtended))) { return; }
-            NativeInput.Key(code, isExtended, down);
+            if (!down) { keys.Up(code, isExtended); }
+            else if (isHere) { keys.Down(code, isExtended, plain, typed, KeyboardLayout.OfWindowInFront()); }
         }
     }
 
@@ -135,7 +135,7 @@ internal sealed class InputController
         lock (gate)
         {
             foreach (int button in buttons.ToList()) { Button(button, down: false); }
-            foreach ((ushort code, bool isExtended) in keys.ToList()) { Key(code, isExtended, down: false); }
+            keys.ReleaseAll();
             isHere = false;
         }
     }

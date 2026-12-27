@@ -60,9 +60,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         capture.send = { [weak self] frame in self?.link?.send(frame) }
         capture.willCross = { [weak self] position in self?.guest.giveBack(at: position) }
+        capture.didReturn = { [weak self] point in self?.guest.join(at: point) }
         capture.onOwnMovement = { [weak self] point in self?.guest.ownPointerMoved(to: point) }
         guest.send = { [weak self] frame in self?.link?.send(frame) }
         guest.makeRoom = { [weak self] in self?.capture.makeRoomForGuest() ?? false }
+        guest.onReturn = { [weak self] position in self?.capture.join(at: position) }
         guest.onMissingPermission = { [weak self] in self?.window?.showControlPermission() }
         files.send = { [weak self] frame in self?.link?.send(frame) }
         files.onProblem = { [weak self] text in
@@ -113,6 +115,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             updateLayout()
         case .input(.moved(let position)):
             capture.remotePointerMoved(to: position)
+        case .input(.back):
+            guest.stop()
+            capture.stop()
         case .input(let input):
             guest.handle(input)
         case .needsLocalNetwork:

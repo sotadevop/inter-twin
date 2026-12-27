@@ -19,7 +19,7 @@ public struct PCPosition: Equatable, Sendable {
                   y: share(point.y, screen.frame.minY, screen.frame.height))
     }
 
-    func point(on screen: DeskScreen) -> CGPoint {
+    public func point(on screen: DeskScreen) -> CGPoint {
         CGPoint(x: screen.frame.minX + CGFloat(x) / 65535 * (screen.frame.width - 1),
                 y: screen.frame.minY + CGFloat(y) / 65535 * (screen.frame.height - 1))
     }
@@ -37,7 +37,8 @@ public enum PCInput: Equatable, Sendable {
     case move(CGVector)
     case button(UInt8, down: Bool)
     case scroll(dx: Int16, dy: Int16)
-    case key(UInt16, extended: Bool, down: Bool)
+    /// `plain` and `typed` say what the key types on the PC, see `Frame.key`.
+    case key(UInt16, extended: Bool, down: Bool, plain: UInt16, typed: UInt16)
     case text(String)
     /// The PC took its mouse and keyboard back by itself.
     case back
@@ -61,7 +62,8 @@ public enum PCInput: Equatable, Sendable {
         case .scroll: self = .scroll(dx: try number(), dy: try number())
         case .key:
             let flags = try reader.uint8()
-            self = .key(try reader.uint16(), extended: flags & 2 != 0, down: flags & 1 != 0)
+            self = .key(try reader.uint16(), extended: flags & 2 != 0, down: flags & 1 != 0,
+                        plain: try reader.uint16(), typed: try reader.uint16())
         case .text:
             guard let text = String(data: frame.payload, encoding: .utf16BigEndian) else { throw ProtocolError.malformed("broken text") }
             self = .text(text)

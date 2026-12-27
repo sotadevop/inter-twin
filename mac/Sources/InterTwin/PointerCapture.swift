@@ -25,6 +25,8 @@ final class PointerCapture {
     var ping: (() -> Void)?
     /// Called before the pointer goes to Windows, with the place where it arrives.
     var willCross: ((PCPosition) -> Void)?
+    /// Called after the trackpad brought the pointer back to the Mac, with the place where it is.
+    var didReturn: ((CGPoint) -> Void)?
     /// Called when a mouse or trackpad of this Mac moves the pointer on the Mac.
     var onOwnMovement: ((CGPoint) -> Void)?
     let timer = CrossingTimer()
@@ -122,6 +124,18 @@ final class PointerCapture {
         timer.start(eventTime: eventTime)
         let pointer = RemotePointer(layout: layout, screen: screen, point: point)
         willCross?(pointer.position)
+        begin(with: pointer)
+        ping?() // measures the link at this moment
+    }
+
+    /// The mouse of the PC went back to Windows. The trackpad and keyboard of the Mac come along, so
+    /// there's only one pointer on the desk, and both keyboards type where it is.
+    func join(at position: PCPosition) {
+        guard isEnabled, remote == nil, let screen = layout.pcScreen(position.screen) else { return }
+        begin(with: RemotePointer(layout: layout, screen: screen, point: position.point(on: screen)))
+    }
+
+    private func begin(with pointer: RemotePointer) {
         remote = pointer
         scrolling = DeltaAccumulator()
         heldButtons = []
@@ -130,7 +144,6 @@ final class PointerCapture {
         frozenAt = NSEvent.mouseLocation
         send?(Frame(.enter))
         send?(pointer.frame)
-        ping?() // measures the link at this moment
 
         let front = NSWorkspace.shared.frontmostApplication
         previousApp = front == NSRunningApplication.current ? nil : front
@@ -155,6 +168,9 @@ final class PointerCapture {
         leaveWindows()
         return true
     }
+
+    /// The PC doesn't want to be steered now, for example because its screen is locked.
+    func stop() { leaveWindows() }
 
     /// - Parameter point: where on the desk the pointer comes back, or nil to leave it where it is.
     private func leaveWindows(to point: CGPoint? = nil) {
@@ -253,7 +269,8 @@ final class PointerCapture {
                 send?(.scroll(dx, dy))
             }
         case .keyDown:
-            sendAll(keys.keyDown(event.keyCode, characters: event.characters ?? "", modifiers: event.modifierFlags.rawValue))
+            sendAll(keys.keyDown(event.keyCode, characters: event.characters ?? "",
+                                 plain: event.characters(byApplyingModifiers: []) ?? "", modifiers: event.modifierFlags.rawValue))
         case .keyUp:
             sendAll(keys.keyUp(event.keyCode))
         case .flagsChanged:
@@ -300,6 +317,7 @@ final class PointerCapture {
             holdInPlace()
         case .backToMac(let point):
             leaveWindows(to: point)
+            didReturn?(point)
         case nil:
             break
         }

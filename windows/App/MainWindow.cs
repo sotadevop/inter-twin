@@ -135,7 +135,7 @@ internal sealed class MainWindow : Form, ILinkHandler
     void ILinkHandler.Point(int screen, ushort x, ushort y) => input.Point(screen, x, y);
     void ILinkHandler.Button(int button, bool down) => input.Button(button, down);
     void ILinkHandler.Scroll(int dx, int dy) => input.Scroll(dx, dy);
-    void ILinkHandler.Key(ushort code, bool isExtended, bool down) => input.Key(code, isExtended, down);
+    void ILinkHandler.Key(ushort code, bool isExtended, bool down, char plain, char typed) => input.Key(code, isExtended, down, plain, typed);
     void ILinkHandler.Text(string text) => input.Text(text);
     void ILinkHandler.BeginFileDrag(FileOffer offer) => dragger.Begin(offer);
     void ILinkHandler.DropFiles(uint offer) => dragger.Drop(offer);
@@ -161,8 +161,8 @@ internal sealed class MainWindow : Form, ILinkHandler
 
     private void OnDisplaysChanged(object sender, EventArgs e) => server?.ScreensChanged();
 
-    /// <summary>On the lock screen, mouse and keyboard have to work here.</summary>
-    private void OnSessionSwitch(object sender, SessionSwitchEventArgs e) => local.TakeBack();
+    /// <summary>On the lock screen, the mouse and keyboard have to work here, and those of the Mac over there.</summary>
+    private void OnSessionSwitch(object sender, SessionSwitchEventArgs e) => local.Separate();
 
     private void Style(Button button, string text, int left)
     {

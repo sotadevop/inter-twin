@@ -22,6 +22,12 @@ public struct GuestPointer {
         exit = MacExit(protectsMenuBar: protectsMenuBar)
     }
 
+    /// For when the trackpad brought the pointer to the Mac. From here on, the mouse of the PC moves it too.
+    public init(at point: CGPoint, protectsMenuBar: Bool) {
+        self.point = point
+        exit = MacExit(protectsMenuBar: protectsMenuBar)
+    }
+
     /// The Mac's own trackpad moved the pointer.
     public mutating func moved(to point: CGPoint) { self.point = point }
 

@@ -1,4 +1,4 @@
-# InterTwin protocol, version 4
+# InterTwin protocol, version 5
 
 The Windows PC listens on TCP port 47800. The Mac connects to it. Everything travels
 inside TLS 1.2 or newer, with a self-signed certificate that the Windows app creates
@@ -31,7 +31,7 @@ All numbers are big-endian.
 | 22   | button  | both      | button (1: 0 = left, 1 = right, 2 = middle), down (1) |
 | 23   | scroll  | both      | dx, dy (2 + 2, signed), in Windows wheel units (120 = one notch) |
 | 24   | leave   | Mac to PC | empty: the pointer is back on the Mac, let go of all keys and buttons |
-| 25   | key     | both      | flags (1: 1 = down, 2 = extended key), scan code (2) |
+| 25   | key     | both      | flags (1: 1 = down, 2 = extended key), scan code (2), plain (2), typed (2): what the key types on the sending side without modifiers, and what the person typed. UTF-16, 0 if nothing or on the way up |
 | 26   | text    | both      | UTF-16: a finished symbol, typed as it is |
 | 30   | offer item   | Mac to PC | offer (4), flags (1: 1 = folder), size (8), path (UTF-8, "/" between folders) |
 | 31   | offer end    | Mac to PC | offer (4), number of items (4): the person holds these files over Windows |
@@ -44,7 +44,7 @@ All numbers are big-endian.
 | 40   | edge         | PC to Mac | screen (1), x, y (2 + 2) as in point, dx, dy (2 + 2, signed): the PC's own mouse pushes against the outer edge |
 | 41   | moved        | PC to Mac | screen (1), x, y (2 + 2): the PC's own mouse moved the pointer that the Mac is steering |
 | 42   | move         | PC to Mac | dx, dy (2 + 2, signed) |
-| 43   | back         | PC to Mac | empty: the PC took its mouse and keyboard back by itself |
+| 43   | back         | PC to Mac | empty: each side gets its own mouse and keyboard back, for example because the PC locks its screen |
 | 44   | capture      | Mac to PC | empty: the PC's mouse and keyboard steer the Mac now, so Windows ignores them |
 | 45   | release      | Mac to PC | screen (1), x, y (2 + 2): they belong to Windows again, and its pointer continues there |
 
@@ -61,6 +61,16 @@ pointer, and the PC releases every button it was holding.
 2. If a Mac screen stands there, the Mac answers with capture. Otherwise nothing happens.
 3. The PC now sends move, button, scroll, key and text instead of using them itself.
 4. When the pointer leaves the Mac towards a Windows screen, the Mac sends release.
+
+There's only one pointer on the desk, whichever mouse moves it: after release the Mac also sends
+enter, and after leave it sends capture (if macOS allows it to be steered). So both mice and
+both keyboards always work where the pointer is.
+
+## Keys
+
+The two computers can have different keyboard layouts. The receiving side presses the key that has
+the symbol `plain` there, or the one at the same position if there's none. If that wouldn't type
+`typed`, it types the symbol directly. That way Y stays Y, and shortcuts work too.
 
 If the link ends, the PC gets its mouse and keyboard back at once.
 

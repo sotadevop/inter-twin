@@ -31,8 +31,8 @@ public interface ILinkHandler
     void Point(int screen, ushort x, ushort y);
     void Button(int button, bool down);
     void Scroll(int dx, int dy);
-    /// <summary>A key by its position on the keyboard (scan code).</summary>
-    void Key(ushort code, bool isExtended, bool down);
+    /// <summary>A key by its position on the keyboard (scan code), and what it types on the Mac. See <see cref="RemoteKeys"/>.</summary>
+    void Key(ushort code, bool isExtended, bool down, char plain, char typed);
     /// <summary>A finished symbol, whatever key would type it here.</summary>
     void Text(string text);
     /// <summary>The person drags these files over from the Mac and still holds them.</summary>

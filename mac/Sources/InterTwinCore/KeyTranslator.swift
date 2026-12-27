@@ -2,9 +2,9 @@ import Foundation
 
 /// Translates Mac keys into Windows keys.
 ///
-/// Keys are sent by position, so Windows applies its own keyboard layout and games work too.
-/// The exception is Option plus a letter: that types a symbol on the Mac (such as @ on a German
-/// keyboard), so the finished symbol is sent.
+/// A key travels with its position and with what it types here, because Windows may have another
+/// layout. Option plus a letter types a symbol on the Mac (such as @ on a German keyboard), and
+/// only that is sent.
 public struct KeyTranslator {
     /// The held modifiers, with separate bits for left and right. The values come from macOS.
     private enum Bit {
@@ -20,6 +20,14 @@ public struct KeyTranslator {
         let code: UInt16
         let isExtended: Bool
         init(_ code: UInt16, extended: Bool = false) { (self.code, isExtended) = (code, extended) }
+        /// Letters, digits and punctuation. Keys on the number pad don't depend on the layout.
+        var isTyping: Bool {
+            guard !isExtended else { return false }
+            return switch code {
+            case 0x02...0x0D, 0x10...0x1B, 0x1E...0x29, 0x2B...0x35, 0x56: true
+            default: false
+            }
+        }
         func frame(down: Bool) -> Frame { .key(code, extended: isExtended, down: down) }
     }
 
@@ -68,18 +76,23 @@ public struct KeyTranslator {
 
     public init(isISOKeyboard: Bool) { self.isISOKeyboard = isISOKeyboard }
 
-    public mutating func keyDown(_ code: UInt16, characters: String, modifiers: UInt) -> [Frame] {
+    /// - Parameters:
+    ///   - characters: what the person typed
+    ///   - plain: what the key types without any modifiers
+    public mutating func keyDown(_ code: UInt16, characters: String, plain: String, modifiers: UInt) -> [Frame] {
         guard let key = translate(code) else { return [] }
         var frames: [Frame] = []
         if modifiers & Bit.options != 0 {
-            if modifiers & Bit.shortcuts == 0, KeyTranslator.isTypable(characters) { return [.text(characters)] }
+            if modifiers & Bit.shortcuts == 0, characters.isTypable { return [.text(characters)] }
             if !isAltSent {
                 isAltSent = true
                 frames.append(KeyTranslator.alt.frame(down: true))
             }
         }
         pressed[code] = key
-        return frames + [key.frame(down: true)]
+        guard key.isTyping else { return frames + [key.frame(down: true)] }
+        let isShortcut = modifiers & (Bit.shortcuts | Bit.options) != 0
+        return frames + [.key(key.code, extended: false, down: true, plain: plain.single ?? 0, typed: isShortcut ? 0 : characters.single ?? 0)]
     }
 
     public mutating func keyUp(_ code: UInt16) -> [Frame] {
@@ -118,10 +131,5 @@ public struct KeyTranslator {
         case 50: return Key(isISOKeyboard ? 0x56 : 0x29)
         default: return KeyTranslator.keys[code]
         }
-    }
-
-    /// Arrow and function keys also have "characters", in a private range of Unicode.
-    private static func isTypable(_ text: String) -> Bool {
-        !text.isEmpty && text.unicodeScalars.allSatisfy { $0.value >= 0x20 && $0.value != 0x7F && !(0xF700...0xF8FE).contains($0.value) }
     }
 }

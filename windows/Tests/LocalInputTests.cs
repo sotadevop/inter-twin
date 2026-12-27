@@ -97,6 +97,18 @@ public class LocalInputTests
     }
 
     [Fact]
+    public void AKeySaysWhatItTypes()
+    {
+        Press(0x2A, down: true, captured: true);
+        Press(0x15, down: true, captured: true);
+        Assert.Equal(new byte[] { 1, 0, 0x15, 0, (byte)'z', 0, (byte)'Z' }, sent.Last().Payload);
+        Press(0x2A, down: false, captured: true);
+        Press(0x1D, down: true, captured: true);
+        Press(0x15, down: true, captured: true); // a shortcut: which letter it is, but nothing is typed
+        Assert.Equal(new byte[] { 1, 0, 0x15, 0, (byte)'z', 0, 0 }, sent.Last().Payload);
+    }
+
+    [Fact]
     public void AltTabReturnsToWindows()
     {
         Press(0x38, down: true, captured: true);
@@ -106,5 +118,5 @@ public class LocalInputTests
     }
 
     private LocalKeys.Answer Press(int code, bool down, bool captured, bool extended = false, string symbol = "") =>
-        keys.Key(code, extended, down, captured, () => symbol);
+        keys.Key(code, extended, down, captured, new FakeLayout { AltGr = symbol });
 }

@@ -52,7 +52,7 @@ public sealed class LinkTests : IDisposable
         await again.ReadAsync(FrameType.Screens);
         await again.SendAsync(new Frame(FrameType.Enter));
         await again.SendAsync(new Frame(FrameType.Point, 0, 0x80, 0, 0xff, 0xff));
-        await again.SendAsync(new Frame(FrameType.Key, 3, 0, 0x4B));
+        await again.SendAsync(new Frame(FrameType.Key, 3, 0, 0x4B, 0, 0, 0, 0));
         await again.SendAsync(new Frame(FrameType.Text, 0, 0x40, 0x20, 0xAC));
         await again.SendAsync(new Frame(FrameType.Ping));
         await again.ReadAsync(FrameType.Ping); // everything before it has been handled now
@@ -235,7 +235,7 @@ public sealed class LinkTests : IDisposable
         public IReadOnlyList<ScreenInfo> Screens() => new[] { new ScreenInfo("a", "A", 0, 0, 1920, 1080, 1) };
         public void Enter() => Log.Enqueue("enter");
         public void Point(int screen, ushort x, ushort y) => Log.Enqueue($"point {screen} {x} {y}");
-        public void Key(ushort code, bool isExtended, bool down) => Log.Enqueue($"key {code} {isExtended} {down}");
+        public void Key(ushort code, bool isExtended, bool down, char plain, char typed) => Log.Enqueue($"key {code} {isExtended} {down}");
         public void Text(string text) => Log.Enqueue("text " + text);
         public void Button(int button, bool down) { }
         public void Scroll(int dx, int dy) { }

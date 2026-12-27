@@ -2,8 +2,15 @@ import CoreGraphics
 
 /// Translates Windows keys into Mac keys, and keeps track of the held modifiers.
 ///
-/// It's the reverse of `KeyTranslator`: left Ctrl becomes Command, so Ctrl-C still copies.
+/// It's the reverse of `KeyTranslator`: left Ctrl becomes Command, so Ctrl-C still copies. Letters go
+/// by what they mean: if Y sits elsewhere on the Mac, that key is pressed. If no key here types the
+/// symbol, it's typed directly.
 public struct GuestKeys {
+    public enum Action: Equatable {
+        case press(Stroke)
+        case type(String)
+    }
+
     public struct Stroke: Equatable {
         public let keyCode: CGKeyCode
         public let down: Bool
@@ -36,10 +43,14 @@ public struct GuestKeys {
     private static let functionKeys: Set<CGKeyCode> = [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111,
                                                        114, 115, 116, 117, 119, 121, 123, 124, 125, 126]
 
+    private static let shortcuts: CGEventFlags = [.maskCommand, .maskControl, .maskAlternate]
+
     private let isISOKeyboard: Bool
+    private let layout: KeyboardLayout?
     private var held: [KeyTranslator.Key: CGKeyCode] = [:]
 
-    public init(isISOKeyboard: Bool) { self.isISOKeyboard = isISOKeyboard }
+    /// - Parameter layout: without one, all keys go by position
+    public init(isISOKeyboard: Bool, layout: KeyboardLayout?) { (self.isISOKeyboard, self.layout) = (isISOKeyboard, layout) }
 
     /// What clicks and scrolling need to know, for example for Command-click.
     public var flags: CGEventFlags {
@@ -49,16 +60,33 @@ public struct GuestKeys {
     }
 
     /// Returns nil for keys that don't exist on the Mac.
-    public mutating func key(_ code: UInt16, extended: Bool, down: Bool) -> Stroke? {
+    /// - Parameters:
+    ///   - plain: what the key types on the PC without any modifiers, or 0
+    ///   - typed: what the person typed with it, or 0 if it's a shortcut or not a symbol
+    public mutating func keyDown(_ code: UInt16, extended: Bool, plain: UInt16 = 0, typed: UInt16 = 0) -> Action? {
         let key = KeyTranslator.Key(code, extended: extended)
+        // While a key is held it repeats, and has to stay the same key.
+        guard let keyCode = held[key] ?? layout?.position(of: plain) ?? translate(key) else { return nil }
+        if typed != 0, held[key] == nil, let layout, flags.isDisjoint(with: GuestKeys.shortcuts),
+           layout.typed(keyCode, shift: flags.contains(.maskShift)).single != typed {
+            return .type(String(utf16CodeUnits: [typed], count: 1))
+        }
+        return press(key, keyCode, down: true).map(Action.press)
+    }
+
+    public mutating func keyUp(_ code: UInt16, extended: Bool) -> Stroke? {
+        let key = KeyTranslator.Key(code, extended: extended)
+        return held[key].flatMap { press(key, $0, down: false) }
+    }
+
+    private mutating func press(_ key: KeyTranslator.Key, _ keyCode: CGKeyCode, down: Bool) -> Stroke? {
         if down {
-            guard let keyCode = translate(key) else { return nil }
             let isRepeat = held[key] != nil
             if isRepeat && GuestKeys.modifiers[key] != nil { return nil }
             held[key] = keyCode
             return stroke(keyCode, down: true, isRepeat: isRepeat)
         }
-        guard let keyCode = held.removeValue(forKey: key) else { return nil }
+        held[key] = nil
         // Another key may stand for the same Mac key, such as right Ctrl and right Windows.
         if held.values.contains(keyCode) { return nil }
         return stroke(keyCode, down: false, isRepeat: false)
@@ -67,7 +95,7 @@ public struct GuestKeys {
     /// Lets go of everything, so nothing stays stuck when the PC leaves. Modifiers go last.
     public mutating func releaseAll() -> [Stroke] {
         let plain = held.keys.filter { GuestKeys.modifiers[$0] == nil }, modifiers = held.keys.filter { GuestKeys.modifiers[$0] != nil }
-        return (plain + modifiers).compactMap { key($0.code, extended: $0.isExtended, down: false) }
+        return (plain + modifiers).compactMap { keyUp($0.code, extended: $0.isExtended) }
     }
 
     private func stroke(_ keyCode: CGKeyCode, down: Bool, isRepeat: Bool) -> Stroke {

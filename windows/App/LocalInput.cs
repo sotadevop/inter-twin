@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
 using System.Runtime.InteropServices;
-using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 using InterTwin.Core;
@@ -79,8 +78,12 @@ internal sealed class LocalInput : IDisposable
         place();
     });
 
-    /// <summary>Takes mouse and keyboard back without waiting for the Mac, for example before the screen locks.</summary>
-    public void TakeBack() => OnThread(TakeBackNow);
+    /// <summary>Each computer gets its own mouse and keyboard back, for example before the screen locks.</summary>
+    public void Separate() => OnThread(() =>
+    {
+        if (pointer.IsCaptured) { TakeBackNow(); }
+        else if (pointer.IsMacHere) { send(new Frame(FrameType.Back)); }
+    });
 
     public void Dispose()
     {
@@ -158,7 +161,7 @@ internal sealed class LocalInput : IDisposable
             if (e.ExtraInfo != NativeInput.Signature)
             {
                 bool isExtended = (e.Flags & 0x01) != 0, down = (e.Flags & 0x80) == 0;
-                switch (keys.Key((int)e.Code, isExtended, down, pointer.IsCaptured, () => Symbol(e)))
+                switch (keys.Key((int)e.Code, isExtended, down, pointer.IsCaptured, KeyboardLayout.OfWindowInFront()))
                 {
                     case LocalKeys.Answer.BackToWindows:
                         TakeBackNow();
@@ -172,20 +175,6 @@ internal sealed class LocalInput : IDisposable
             }
         }
         return CallNextHookEx(IntPtr.Zero, code, message, data);
-    }
-
-    /// <summary>What AltGr plus this key types with the keyboard layout of the window in front.</summary>
-    private static string Symbol(KeyboardEvent e)
-    {
-        const int shift = 0x10, control = 0x11, alt = 0x12;
-        const uint leavesStateAlone = 4;
-        byte[] state = new byte[256];
-        state[control] = state[alt] = 0x80;
-        if (GetAsyncKeyState(shift) < 0) { state[shift] = 0x80; }
-        IntPtr layout = GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), IntPtr.Zero));
-        StringBuilder text = new(8);
-        int length = ToUnicodeEx(e.Key, e.Code, state, text, text.Capacity, leavesStateAlone, layout);
-        return length > 0 ? text.ToString(0, length) : "";
     }
 
     private static IntPtr Hook(int kind, HookCallback callback)
@@ -255,19 +244,4 @@ internal sealed class LocalInput : IDisposable
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     private static extern IntPtr GetModuleHandle(string? name);
-
-    [DllImport("user32.dll")]
-    private static extern short GetAsyncKeyState(int key);
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr GetForegroundWindow();
-
-    [DllImport("user32.dll")]
-    private static extern uint GetWindowThreadProcessId(IntPtr window, IntPtr process);
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr GetKeyboardLayout(uint thread);
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern int ToUnicodeEx(uint key, uint code, byte[] state, StringBuilder text, int size, uint flags, IntPtr layout);
 }

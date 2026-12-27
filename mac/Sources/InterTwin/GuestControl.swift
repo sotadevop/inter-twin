@@ -21,13 +21,15 @@ final class GuestControl {
     var send: ((Frame) -> Void)?
     /// Brings the pointer of this Mac home first. Returns false if that isn't possible now.
     var makeRoom: (() -> Bool)?
+    /// Called when the mouse of the PC goes back to Windows, with the place where it arrives.
+    var onReturn: ((PCPosition) -> Void)?
     var onMissingPermission: (() -> Void)?
     var layout = DeskLayout(mac: [], pc: [], places: [:])
     var protectsMenuBar = false
 
     /// Set while the PC steers the Mac.
     private var pointer: GuestPointer?
-    private var keys = GuestKeys(isISOKeyboard: false)
+    private var keys = GuestKeys(isISOKeyboard: false, layout: nil)
     private var heldButtons: Set<UInt8> = []
     private var push: (length: CGFloat, at: TimeInterval) = (0, 0)
     private var lastClick: (button: UInt8, at: TimeInterval, point: CGPoint, count: Int64) = (0, 0, .zero, 0)
@@ -50,11 +52,16 @@ final class GuestControl {
         case .move(let delta): move(by: delta)
         case .button(let button, let down): press(button, down: down)
         case .scroll(let dx, let dy): scroll(dx, dy)
-        case .key(let code, let extended, let down):
-            if let stroke = keys.key(code, extended: extended, down: down) { post(stroke) }
+        case .key(let code, let extended, down: true, let plain, let typed):
+            switch keys.keyDown(code, extended: extended, plain: plain, typed: typed) {
+            case .press(let stroke): post(stroke)
+            case .type(let text): type(text)
+            case nil: break
+            }
+        case .key(let code, let extended, down: false, _, _):
+            if let stroke = keys.keyUp(code, extended: extended) { post(stroke) }
         case .text(let text): type(text)
-        case .back: stop()
-        case .edge, .moved: break
+        case .edge, .moved, .back: break // not for the pointer on the Mac
         }
     }
 
@@ -90,18 +97,31 @@ final class GuestControl {
             return
         }
         guard makeRoom?() == true else { return }
-        pointer = new
-        keys = GuestKeys(isISOKeyboard: KBGetLayoutType(Int16(LMGetKbdType())) == PhysicalKeyboardLayoutType(kKeyboardISO))
-        send?(Frame(.capture))
+        takeOver(with: new)
         // A sleeping screen should wake up, as it does for the Mac's own mouse.
         IOPMAssertionDeclareUserActivity("InterTwin" as CFString, kIOPMUserActiveLocal, &userActivity)
         postMovement(to: new.point, by: .zero)
     }
 
+    /// The trackpad brought the pointer back to the Mac. The mouse and keyboard of the PC come along,
+    /// so there's only one pointer on the desk, and both keyboards type where it is.
+    func join(at point: CGPoint) {
+        guard pointer == nil, ControlPermission.status == .granted else { return }
+        takeOver(with: GuestPointer(at: point, protectsMenuBar: protectsMenuBar))
+    }
+
+    private func takeOver(with new: GuestPointer) {
+        pointer = new
+        keys = GuestKeys(isISOKeyboard: KBGetLayoutType(Int16(LMGetKbdType())) == PhysicalKeyboardLayoutType(kKeyboardISO), layout: .current())
+        send?(Frame(.capture))
+    }
+
     private func move(by delta: CGVector) {
         switch pointer?.move(by: delta, in: layout, staysOnMac: !heldButtons.isEmpty) {
         case .onMac(let point): postMovement(to: point, by: delta)
-        case .backToPC(let position): giveBack(at: position)
+        case .backToPC(let position):
+            giveBack(at: position)
+            onReturn?(position)
         case nil: break
         }
     }

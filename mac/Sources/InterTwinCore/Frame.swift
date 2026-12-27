@@ -17,7 +17,7 @@ public enum ProtocolError: Error {
 
 /// One message of the protocol described in protocol/README.md.
 public struct Frame: Equatable, Sendable {
-    public static let protocolVersion: UInt8 = 4
+    public static let protocolVersion: UInt8 = 5
     public static let maxPayload = 65535
     static let headerSize = 3
 
@@ -35,8 +35,11 @@ public struct Frame: Equatable, Sendable {
     /// The PC gets its mouse and keyboard back, and its pointer continues there.
     public static func release(_ position: PCPosition) -> Frame { Frame(.release, position.bytes) }
 
-    public static func key(_ code: UInt16, extended: Bool, down: Bool) -> Frame {
-        Frame(.key, Data([(down ? 1 : 0) | (extended ? 2 : 0)]) + bytes(code))
+    /// - Parameters:
+    ///   - plain: what the key types here without any modifiers, or 0
+    ///   - typed: what the person typed with it, or 0 if it's a shortcut or not a symbol
+    public static func key(_ code: UInt16, extended: Bool, down: Bool, plain: UInt16 = 0, typed: UInt16 = 0) -> Frame {
+        Frame(.key, Data([(down ? 1 : 0) | (extended ? 2 : 0)]) + bytes(code) + bytes(plain) + bytes(typed))
     }
 
     public static func text(_ text: String) -> Frame {
