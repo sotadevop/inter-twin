@@ -4,6 +4,7 @@ public enum FrameType: UInt8, Sendable {
     case hello = 1, commit, nonce, reveal, confirm, token, welcome, reject, ping
     case screens = 19, enter, point, button, scroll, leave, key, text
     case offerItem = 30, offerEnd, drop, offerCancel, offerDone, read, data, readFailed
+    case edge = 40, moved, move, back, capture, release
 }
 
 public enum RejectReason: UInt8, Sendable {
@@ -16,7 +17,7 @@ public enum ProtocolError: Error {
 
 /// One message of the protocol described in protocol/README.md.
 public struct Frame: Equatable, Sendable {
-    public static let protocolVersion: UInt8 = 3
+    public static let protocolVersion: UInt8 = 4
     public static let maxPayload = 65535
     static let headerSize = 3
 
@@ -29,9 +30,10 @@ public struct Frame: Equatable, Sendable {
         self.payload = Data(payload) // a fresh copy, so its indices start at 0
     }
 
-    public static func point(screen: UInt8, x: UInt16, y: UInt16) -> Frame {
-        Frame(.point, Data([screen]) + bytes(x) + bytes(y))
-    }
+    public static func point(_ position: PCPosition) -> Frame { Frame(.point, position.bytes) }
+
+    /// The PC gets its mouse and keyboard back, and its pointer continues there.
+    public static func release(_ position: PCPosition) -> Frame { Frame(.release, position.bytes) }
 
     public static func key(_ code: UInt16, extended: Bool, down: Bool) -> Frame {
         Frame(.key, Data([(down ? 1 : 0) | (extended ? 2 : 0)]) + bytes(code))

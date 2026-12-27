@@ -17,22 +17,30 @@ final class LinkTests: XCTestCase {
 
         let answered = expectation(description: "the PC got the position and the text")
         var seen: [String] = []
+        var inputs: [PCInput] = []
         var second: Link?
         second = Link(host: "127.0.0.1", port: try port(), macID: macID, known: known) { event in
+            if case .input(let input) = event {
+                inputs.append(input)
+                if inputs.count == 3 { second?.send(.release(PCPosition(screen: 0, x: 7, y: 8))) }
+            }
             guard case .screens(let screens) = event else { return }
             seen.append(screens[0].label)
             if seen.count == 1 { // the first list comes by itself
                 XCTAssertEqual(screens[0].size, CGSize(width: 1280, height: 720))
                 second?.send(Frame(.enter))
-                second?.send(.point(screen: 0, x: 100, y: 65535))
+                second?.send(.point(PCPosition(screen: 0, x: 100, y: 65535)))
             } else if screens[0].label == "point 0 100 65535" {
                 second?.send(.text("\u{20AC}"))
             } else if screens[0].label == "text \u{20AC}" {
+                second?.send(Frame(.capture))
+            } else if screens[0].label == "released 0 7 8" {
                 answered.fulfill()
             }
         }
         second?.start()
         wait(for: [answered], timeout: 15)
+        XCTAssertEqual(inputs, [.move(CGVector(dx: 10, dy: -2)), .button(0, down: true), .key(0x1E, extended: false, down: true)])
         second?.close()
     }
 

@@ -20,6 +20,10 @@ public enum LinkEvent: Sendable {
     case ready
     /// The PC's monitors. Comes right after `ready`, and again whenever they change.
     case screens([PCScreen])
+    /// The mouse or keyboard of the PC did something that concerns the Mac.
+    case input(PCInput)
+    /// macOS asks the person whether this app may use the local network. The link waits for the answer.
+    case needsLocalNetwork
     /// Windows wants a piece of an offered file.
     case read(ReadRequest)
     /// Windows doesn't need the files of this offer any more.
@@ -48,6 +52,7 @@ public final class Link {
     private var isReady = false
     private var hasEnded = false
     private var isOpen = false
+    private var isWaitingForPermission = false
     private var startedAt = Date()
     private var lastHeard = Date()
     private var pingSentAt: Date?
@@ -119,7 +124,7 @@ public final class Link {
 
     private func tick() {
         if !isOpen {
-            if Date().timeIntervalSince(startedAt) > Link.connectLimit {
+            if !isWaitingForPermission, Date().timeIntervalSince(startedAt) > Link.connectLimit {
                 end("No answer. Check the address, and that InterTwin is open on Windows.")
             }
         } else if Date().timeIntervalSince(lastHeard) > Link.silenceLimit {
@@ -136,6 +141,14 @@ public final class Link {
             lastHeard = Date()
             sayHello()
             receive()
+        case .waiting where connection.currentPath?.unsatisfiedReason == .localNetworkDenied:
+            // macOS tries again by itself as soon as the person allows it.
+            guard !isWaitingForPermission else { return }
+            isWaitingForPermission = true
+            onEvent(.needsLocalNetwork)
+        case .preparing where isWaitingForPermission:
+            isWaitingForPermission = false
+            startedAt = Date()
         case .failed(let error), .waiting(let error):
             // "Waiting" would retry silently for a long time. A clear message is more useful.
             if peer.didMismatch {
@@ -208,6 +221,10 @@ public final class Link {
         case .reject:
             end(Link.explain(RejectReason(rawValue: try frame.expect(size: 1).payload[0])))
         default:
+            if isReady, let input = try PCInput(frame) {
+                onEvent(.input(input))
+                return
+            }
             throw ProtocolError.malformed("\(frame.type) is not allowed at this point")
         }
     }

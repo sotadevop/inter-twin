@@ -5,6 +5,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let storage = Storage()
     private let files = FileSender()
     private lazy var capture = PointerCapture(files: files)
+    private let guest = GuestControl()
     private var settings = Settings()
     private var window: MainWindow?
     private var link: Link?
@@ -43,10 +44,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             self.settings.protectsMenuBar = isOn
             self.capture.protectsMenuBar = isOn
+            self.guest.protectsMenuBar = isOn
             self.save()
         }
         window.desk.onChange = { [weak self] layout in self?.arranged(layout) }
+        window.onAllowControl = { ControlPermission.request() }
         capture.protectsMenuBar = settings.protectsMenuBar
+        guest.protectsMenuBar = settings.protectsMenuBar
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in self?.updateLayout() }
@@ -55,6 +59,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
 
         capture.send = { [weak self] frame in self?.link?.send(frame) }
+        capture.willCross = { [weak self] position in self?.guest.giveBack(at: position) }
+        capture.onOwnMovement = { [weak self] point in self?.guest.ownPointerMoved(to: point) }
+        guest.send = { [weak self] frame in self?.link?.send(frame) }
+        guest.makeRoom = { [weak self] in self?.capture.makeRoomForGuest() ?? false }
+        guest.onMissingPermission = { [weak self] in self?.window?.showControlPermission() }
         files.send = { [weak self] frame in self?.link?.send(frame) }
         files.onProblem = { [weak self] text in
             guard let self, self.link != nil else { return }
@@ -64,11 +73,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         capture.timer.roundTrip = { [weak self] in self?.link?.roundTrip }
     }
 
+    /// You probably come back from System Settings.
+    func applicationDidBecomeActive(_ notification: Notification) { window?.showControlPermission() }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationWillTerminate(_ notification: Notification) {
         link?.close()
         capture.disable()
+        guest.stop()
     }
 
     private func connect(to host: String) {
@@ -98,12 +111,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .screens(let screens):
             pcScreens = screens
             updateLayout()
+        case .input(.moved(let position)):
+            capture.remotePointerMoved(to: position)
+        case .input(let input):
+            guest.handle(input)
+        case .needsLocalNetwork:
+            window?.show(.connecting, "macOS asks whether InterTwin may find devices on your local network. Allow it to reach your PC. "
+                + "No question? Turn it on in System Settings > Privacy & Security > Local Network.", isPaired: isPaired)
         case .read(let request):
             files.read(request)
         case .offerDone(let offer):
             files.finish(offer)
         case .ended(let reason):
             capture.disable() // first of all, give the pointer back
+            guest.stop()
             files.finishAll()
             if let activity { ProcessInfo.processInfo.endActivity(activity) }
             activity = nil
@@ -118,11 +139,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func updateLayout() {
         let layout = DeskLayout(mac: Desk.macScreens(), pc: pcScreens, places: settings.places)
         capture.layout = layout
+        guest.layout = layout
         window?.show(pcScreens.isEmpty ? nil : layout)
     }
 
     private func arranged(_ layout: DeskLayout) {
         capture.layout = layout
+        guest.layout = layout
         settings.places.merge(layout.places) { _, new in new } // keeps places of monitors that are unplugged now
         save()
         window?.show(layout)

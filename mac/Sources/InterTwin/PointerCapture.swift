@@ -23,6 +23,10 @@ final class PointerCapture {
     /// Receives everything that has to go to Windows.
     var send: ((Frame) -> Void)?
     var ping: (() -> Void)?
+    /// Called before the pointer goes to Windows, with the place where it arrives.
+    var willCross: ((PCPosition) -> Void)?
+    /// Called when a mouse or trackpad of this Mac moves the pointer on the Mac.
+    var onOwnMovement: ((CGPoint) -> Void)?
     let timer = CrossingTimer()
 
     var layout = DeskLayout(mac: [], pc: [], places: [:]) {
@@ -117,6 +121,7 @@ final class PointerCapture {
     private func cross(to screen: DeskScreen, at point: CGPoint, eventTime: TimeInterval) {
         timer.start(eventTime: eventTime)
         let pointer = RemotePointer(layout: layout, screen: screen, point: point)
+        willCross?(pointer.position)
         remote = pointer
         scrolling = DeltaAccumulator()
         heldButtons = []
@@ -138,6 +143,17 @@ final class PointerCapture {
         NSApp.activate(ignoringOtherApps: true)
         timer.mark("activation asked")
         freeze()
+    }
+
+    /// The PC's own mouse moved the pointer that the Mac is steering over there.
+    func remotePointerMoved(to position: PCPosition) { remote?.moved(to: position) }
+
+    /// The PC's own mouse brings the pointer to the Mac.
+    /// - Returns: false while you hold something over Windows, because letting go has to happen there
+    func makeRoomForGuest() -> Bool {
+        guard carriedOffer == nil, heldButtons.isEmpty else { return false }
+        leaveWindows()
+        return true
     }
 
     /// - Parameter point: where on the desk the pointer comes back, or nil to leave it where it is.
@@ -197,6 +213,8 @@ final class PointerCapture {
 
     /// Returns true if the event belongs to Windows and the Mac should ignore it.
     private func handle(_ event: NSEvent) -> Bool {
+        // These come from the mouse of the PC, and GuestControl has already dealt with them.
+        if event.cgEvent?.getIntegerValueField(.eventSourceUserData) == GuestControl.signature { return false }
         guard remote != nil else {
             switch event.type {
             case .leftMouseDown, .leftMouseUp: fileDrag.buttonChanged()
@@ -289,6 +307,7 @@ final class PointerCapture {
 
     private func watchForEdge(_ event: NSEvent) {
         let location = Desk.point(fromAppKit: NSEvent.mouseLocation)
+        onOwnMovement?(location)
         guard let frame = layout.macScreen(at: location)?.frame else { return }
         let distance = min(location.x - frame.minX, frame.maxX - location.x, location.y - frame.minY, frame.maxY - location.y)
         timer.pointerIsAtEdge(distance <= 2)
