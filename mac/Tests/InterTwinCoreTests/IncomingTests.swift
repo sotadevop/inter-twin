@@ -23,10 +23,10 @@ final class IncomingTests: XCTestCase {
         }
         var collector = OfferCollector()
         for (path, contents) in list {
-            try collector.add(Frame(.offerItem, Frame.bytes(7) + Data([contents == nil ? 1 : 0]) + Frame.bytes(0)
+            try collector.add(Frame(.offerItem, Frame.bytes(UInt32(7)) + Data([contents == nil ? 1 : 0]) + Frame.bytes(UInt32(0))
                 + Frame.bytes(UInt32(size ?? contents?.count ?? 0)) + Data(path.utf8)))
         }
-        return try collector.complete(Frame(.offerEnd, Frame.bytes(7) + Frame.bytes(UInt32(list.count))), files: XCTUnwrap(files))
+        return try collector.complete(Frame(.offerEnd, Frame.bytes(UInt32(7)) + Frame.bytes(UInt32(list.count))), files: XCTUnwrap(files))
     }
 
     func testFoldersArriveCompletelyAndMarked() throws {
@@ -71,8 +71,8 @@ final class IncomingTests: XCTestCase {
 
     func testAnIncompleteListIsRefused() throws {
         var collector = OfferCollector()
-        try collector.add(Frame(.offerItem, Frame.bytes(7) + Data([0]) + Frame.bytes(0) + Frame.bytes(0) + Data("a".utf8)))
-        XCTAssertThrowsError(try collector.complete(Frame(.offerEnd, Frame.bytes(7) + Frame.bytes(2)), files: IncomingFiles { _ in }))
+        try collector.add(Frame(.offerItem, Frame.bytes(UInt32(7)) + Data([0]) + Frame.bytes(UInt32(0)) + Frame.bytes(UInt32(0)) + Data("a".utf8)))
+        XCTAssertThrowsError(try collector.complete(Frame(.offerEnd, Frame.bytes(UInt32(7)) + Frame.bytes(UInt32(2))), files: IncomingFiles { _ in }))
     }
 
     func testAskingAfterTheEndFailsAtOnce() {

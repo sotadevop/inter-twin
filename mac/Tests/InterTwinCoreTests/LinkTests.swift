@@ -101,7 +101,7 @@ final class LinkTests: XCTestCase {
             case .ready: link?.send(.text("drag " + source.path))
             case .offered(let offer):
                 DispatchQueue.global().async {
-                    XCTAssertNoThrow(try offer.write(offer.top[0], to: copy))
+                    do { try offer.write(offer.top[0], to: copy) } catch { XCTFail("\(error)") }
                     offer.finish()
                     written.fulfill()
                 }
