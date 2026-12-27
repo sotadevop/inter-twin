@@ -1,20 +1,52 @@
 name: Release
 
-# Started by hand: Actions > Release > Run workflow. Tests everything first, then publishes the
-# apps for Windows and the Mac with the version from windows/Directory.Build.props.
+# Publishes the apps for Windows and the Mac by itself, as soon as main has a version number that
+# isn't released yet and all tests pass. So only raise the version when it should go out.
+# If a run failed for a temporary reason, such as a network error, it can also be started by hand under Actions.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
+
+# One at a time, so two quick pushes can't publish the same version twice.
+concurrency:
+  group: publish
 
 permissions:
   contents: read
 
 jobs:
+  version:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      number: ${{ steps.read.outputs.number }}
+      is-new: ${{ steps.read.outputs.is-new }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Read the version, which must be the same on both sides
+        id: read
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' windows/Directory.Build.props)
+          grep -qF "<string>$version</string>" mac/Info.plist
+          released=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -qxF "v$version" <<< "$released"; then is_new=false; else is_new=true; test -f "release-notes/v$version.md"; fi
+          echo "Version $version, new: $is_new"
+          echo "number=$version" >> "$GITHUB_OUTPUT"
+          echo "is-new=$is_new" >> "$GITHUB_OUTPUT"
+
   test:
+    needs: version
+    if: needs.version.outputs.is-new == 'true'
     uses: ./.github/workflows/build.yml
 
   # Always signed with the same key, so that macOS keeps InterTwin's permissions after an update.
   mac-app:
-    if: github.ref == 'refs/heads/main'
+    needs: version
+    if: needs.version.outputs.is-new == 'true'
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
@@ -42,20 +74,13 @@ jobs:
           path: mac/build/InterTwin.dmg
 
   publish:
-    needs: [test, mac-app]
-    if: github.ref == 'refs/heads/main'
+    needs: [version, test, mac-app]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write # to create the release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Read the version, which must be the same on both sides
-        run: |
-          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' windows/Directory.Build.props)
-          grep -qF "<string>$version</string>" mac/Info.plist
-          test -f "release-notes/v$version.md"
-          echo "VERSION=$version" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: InterTwin-Windows
@@ -73,6 +98,7 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.number }}
         run: |
           gh release create "v$VERSION" release/InterTwin.exe release/InterTwin.dmg --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "InterTwin $VERSION" --notes-file "release-notes/v$VERSION.md"
