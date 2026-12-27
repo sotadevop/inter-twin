@@ -1,9 +1,9 @@
 name: Release
 
-# Runs when a version tag such as v0.4.0 is pushed. Tests everything first, then publishes the Windows app.
+# Started by hand: Actions > Release > Run workflow. Tests everything first, then publishes the
+# Windows app with the version from windows/Directory.Build.props.
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,16 +14,19 @@ jobs:
 
   publish:
     needs: test
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write # to create the release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check that the tag matches the version in the code
+      - name: Read the version, which must be the same on both sides
         run: |
-          grep -qF "<Version>${GITHUB_REF_NAME#v}</Version>" windows/Directory.Build.props
-          grep -qF "<string>${GITHUB_REF_NAME#v}</string>" mac/Info.plist
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' windows/Directory.Build.props)
+          grep -qF "<string>$version</string>" mac/Info.plist
+          test -f "release-notes/v$version.md"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: InterTwin-Windows
@@ -38,5 +41,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" release/InterTwin.exe --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "InterTwin ${GITHUB_REF_NAME#v}" --notes-file "release-notes/${GITHUB_REF_NAME}.md"
+          gh release create "v$VERSION" release/InterTwin.exe --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "InterTwin $VERSION" --notes-file "release-notes/v$VERSION.md"
