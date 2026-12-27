@@ -1,4 +1,6 @@
+using System;
 using System.Drawing;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace InterTwin.App;
@@ -35,6 +37,20 @@ internal abstract class OverlayWindow : Form
     {
         Bounds = new Rectangle(center.X - Side / 2, center.Y - Side / 2, Side, Side);
         Show();
-        BringToFront();
+        PutOnTop(this);
     }
+
+    /// <summary>
+    /// Also puts it above other windows that want to be on top, such as Task Manager. BringToFront
+    /// isn't reliable here, because Windows restricts it to the program in front.
+    /// </summary>
+    internal static void PutOnTop(Form window)
+    {
+        const uint keepSize = 0x1, keepPlace = 0x2, dontActivate = 0x10;
+        IntPtr topmost = new(-1);
+        SetWindowPos(window.Handle, topmost, 0, 0, 0, 0, keepSize | keepPlace | dontActivate);
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
 }

@@ -90,6 +90,7 @@ public sealed class FileDraggerTests : IDisposable
     private async Task MoveToTargetAsync()
     {
         await Task.Delay(300);
+        target!.Invoke(new Action(() => OverlayWindow.PutOnTop(target)));
         for (int step = 0; step < 100 && !hovered.Task.IsCompleted; step++)
         {
             PointAt(440 + step % 10, 450); // keeps moving, like a real hand
