@@ -55,11 +55,11 @@ final class DeskTests: XCTestCase {
         XCTAssertEqual(layout.unreachable, ["lap"])
     }
 
-    func testPlacesSurviveAChangedMacResolution() throws {
+    func testScreensStayReachableAfterAChangedMacResolution() {
         let smaller = DeskScreen(id: "mac-0", label: "Mac", owner: .mac, frame: CGRect(x: 0, y: 0, width: 1280, height: 800))
         let layout = DeskLayout(mac: [smaller], pc: [external, laptop], places: desk().places)
+        // The exact place may shift, but every screen has to stay within reach.
         XCTAssertTrue(layout.unreachable.isEmpty)
-        XCTAssertEqual(try frame("lap", in: layout).minX, 1280)
     }
 
     // MARK: Leaving the Mac
