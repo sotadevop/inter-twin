@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Net;
 using System.Threading;
@@ -11,6 +12,7 @@ using InterTwin.Core;
 int port = int.Parse(args[0], CultureInfo.InvariantCulture);
 Handler handler = new();
 using LinkServer server = new(Certificates.Load(Certificates.CreatePfx()), new Macs(), handler, port, IPAddress.Loopback);
+handler.Server = server;
 server.Start();
 Console.WriteLine($"Listening on {server.Port}");
 while (true)
@@ -28,18 +30,27 @@ internal sealed class Macs : IPairedMacs
 
 internal sealed class Handler : ILinkHandler
 {
-    private readonly ScreenArea screen = new(0, 0, 65536, 1080, 1);
-    private PointerMap? map;
+    private string label = "Test";
+
+    public LinkServer? Server { get; set; }
 
     public Task<bool> ConfirmCodeAsync(string code, CancellationToken cancelled) => Task.FromResult(true);
     public void Connected() => Console.WriteLine("connected");
     public void Disconnected() => Console.WriteLine("disconnected");
-    public void Enter(ushort position)
+    public IReadOnlyList<ScreenInfo> Screens() => [new ScreenInfo("test", label, 0, 0, 1920, 1080, 1.5)];
+    public void Enter() { }
+    public void Key(ushort code, bool isExtended, bool down) { }
+
+    // Reports back what arrived, so the Mac test can check it.
+    public void Point(int screen, ushort x, ushort y) => Report($"point {screen} {x} {y}");
+    public void Text(string text) => Report("text " + text);
+
+    private void Report(string text)
     {
-        map = new PointerMap([screen], screen);
-        map.Enter(position);
+        label = text;
+        Server?.ScreensChanged();
     }
-    public ushort? Move(double dx, double dy) => map?.Move(dx, dy);
+
     public void Button(int button, bool down) { }
     public void Scroll(int dx, int dy) { }
     public void Leave() { }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
@@ -23,11 +24,18 @@ public interface ILinkHandler
     Task<bool> ConfirmCodeAsync(string code, CancellationToken cancelled);
     void Connected();
     void Disconnected();
-    void Enter(ushort position);
-    /// <summary>Returns the edge position if the pointer goes back to the Mac.</summary>
-    ushort? Move(double dx, double dy);
+    IReadOnlyList<ScreenInfo> Screens();
+    /// <summary>The pointer comes over from the Mac.</summary>
+    void Enter();
+    /// <summary>The pointer is at this position (0 to 65535 along each side) of a screen from the list.</summary>
+    void Point(int screen, ushort x, ushort y);
     void Button(int button, bool down);
     void Scroll(int dx, int dy);
+    /// <summary>A key by its position on the keyboard (scan code).</summary>
+    void Key(ushort code, bool isExtended, bool down);
+    /// <summary>A finished symbol, whatever key would type it here.</summary>
+    void Text(string text);
+    /// <summary>The pointer is back on the Mac, so every key and button must be let go.</summary>
     void Leave();
 }
 
@@ -68,6 +76,14 @@ public sealed class LinkServer : IDisposable
     public void OpenPairing(TimeSpan duration)
     {
         lock (gate) { pairingOpenUntil = DateTime.UtcNow + duration; }
+    }
+
+    /// <summary>Tells the Mac that a monitor was plugged in, removed or changed.</summary>
+    public void ScreensChanged()
+    {
+        LinkSession? session;
+        lock (gate) { session = active; }
+        if (session != null) { _ = session.TrySendScreensAsync(); }
     }
 
     /// <summary>Each click allows one pairing attempt.</summary>

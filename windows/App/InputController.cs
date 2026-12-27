@@ -1,0 +1,103 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using System.Windows.Forms;
+using InterTwin.Core;
+
+namespace InterTwin.App;
+
+/// <summary>Moves the real Windows pointer, and presses buttons and keys.</summary>
+internal sealed class InputController
+{
+    private readonly object gate = new();
+    private readonly HashSet<int> buttons = new();
+    private readonly HashSet<(ushort Code, bool IsExtended)> keys = new();
+    private IReadOnlyList<ScreenInfo> screens = Displays.List();
+    private bool isHere;
+
+    /// <summary>Must be the same list, in the same order, that the Mac received last.</summary>
+    public IReadOnlyList<ScreenInfo> RefreshScreens()
+    {
+        lock (gate) { return screens = Displays.List(); }
+    }
+
+    public void Enter()
+    {
+        lock (gate) { isHere = true; }
+    }
+
+    public void Point(int screen, ushort x, ushort y)
+    {
+        lock (gate)
+        {
+            // A monitor can disappear while a message is on its way.
+            if (!isHere || screen >= screens.Count) { return; }
+            (int pixelX, int pixelY) = screens[screen].PixelAt(x, y);
+
+            // SendInput wants positions as 0 to 65535 across all monitors together.
+            Rectangle all = SystemInformation.VirtualScreen;
+            NativeInput.Mouse(NativeInput.Move | NativeInput.Absolute | NativeInput.AllScreens,
+                (int)Math.Round((pixelX - all.Left) * 65535.0 / (all.Width - 1)),
+                (int)Math.Round((pixelY - all.Top) * 65535.0 / (all.Height - 1)));
+        }
+    }
+
+    public void Button(int button, bool down)
+    {
+        lock (gate)
+        {
+            if (down && !isHere) { return; }
+            if (down ? !buttons.Add(button) : !buttons.Remove(button)) { return; }
+            NativeInput.Mouse(button switch
+            {
+                0 => down ? NativeInput.LeftDown : NativeInput.LeftUp,
+                1 => down ? NativeInput.RightDown : NativeInput.RightUp,
+                _ => down ? NativeInput.MiddleDown : NativeInput.MiddleUp,
+            });
+        }
+    }
+
+    public void Scroll(int dx, int dy)
+    {
+        lock (gate)
+        {
+            if (!isHere) { return; }
+            if (dy != 0) { NativeInput.Mouse(NativeInput.Wheel, data: dy); }
+            if (dx != 0) { NativeInput.Mouse(NativeInput.HorizontalWheel, data: dx); }
+        }
+    }
+
+    public void Key(ushort code, bool isExtended, bool down)
+    {
+        lock (gate)
+        {
+            if (down)
+            {
+                if (!isHere) { return; }
+                keys.Add((code, isExtended)); // a second "down" is a key repeat and goes through too
+            }
+            else if (!keys.Remove((code, isExtended))) { return; }
+            NativeInput.Key(code, isExtended, down);
+        }
+    }
+
+    public void Text(string text)
+    {
+        lock (gate)
+        {
+            if (isHere) { NativeInput.Text(text); }
+        }
+    }
+
+    /// <summary>Lets go of everything, so nothing stays stuck when the pointer leaves or the link ends.</summary>
+    public void Release()
+    {
+        lock (gate)
+        {
+            foreach (int button in buttons.ToList()) { Button(button, down: false); }
+            foreach ((ushort code, bool isExtended) in keys.ToList()) { Key(code, isExtended, down: false); }
+            isHere = false;
+        }
+    }
+}

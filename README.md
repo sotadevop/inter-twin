@@ -1,16 +1,29 @@
 # InterTwin
 
 Use a Mac and a Windows PC side by side as if they were one computer. Push the pointer
-over the top edge of the Mac screen and it continues on the Windows monitor above it.
+over the edge of a Mac screen and it continues on the Windows screen that stands there.
 
-## What works in version 0.1
+## What works in version 0.2
 
-- The Mac's trackpad moves the Windows pointer, clicks and scrolls.
+- The Mac's trackpad and keyboard steer Windows while the pointer is there.
+- **Screen placement:** drag the screens in the Mac window to where they stand on your desk.
+- An optional protection for the menu bar: cross only after a short push at the top edge.
 - Pairing with a 6-digit code, then an encrypted connection.
 
-- An optional protection for the menu bar: cross only after a short push at the edge.
+Not there yet: dragging files, and steering the Mac from Windows.
 
-Not there yet: keyboard, dragging files, and crossing at the right edge.
+## Keyboard
+
+| On the Mac              | On Windows                                      |
+|-------------------------|-------------------------------------------------|
+| Command (left)          | Ctrl, so Command-C still copies                 |
+| Command (right)         | Windows key                                     |
+| Control                 | Ctrl                                            |
+| Option + letter         | types the Mac symbol, such as @                 |
+| Option + any other key  | Alt, such as Alt-F4                             |
+| Command-Tab             | stays on the Mac and brings the pointer back    |
+
+InterTwin reads keys only while the pointer is on Windows.
 
 ## Start it
 

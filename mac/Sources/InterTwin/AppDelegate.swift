@@ -8,6 +8,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var window: MainWindow?
     private var link: Link?
     private var activity: NSObjectProtocol?
+    private var pcScreens: [PCScreen] = []
+    private var screenObserver: NSObjectProtocol?
     private var interruptSignal: DispatchSourceSignal?
 
     private var isPaired: Bool { settings.pairedPC != nil }
@@ -42,7 +44,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.capture.protectsMenuBar = isOn
             self.save()
         }
+        window.desk.onChange = { [weak self] layout in self?.arranged(layout) }
         capture.protectsMenuBar = settings.protectsMenuBar
+        screenObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in self?.updateLayout() }
         self.window = window
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -82,16 +88,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             activity = ProcessInfo.processInfo.beginActivity(
                 options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical], reason: "Steering the PC")
             capture.enable()
-            window?.show(.connected, "Connected. Move the pointer over the top edge to go to Windows.", isPaired: true)
-        case .leave(let position):
-            capture.returnToMac(at: position)
+            window?.show(.connected, "Connected. Move the pointer over an edge to go to Windows.", isPaired: true)
+        case .screens(let screens):
+            pcScreens = screens
+            updateLayout()
         case .ended(let reason):
             capture.disable() // first of all, give the pointer back
             if let activity { ProcessInfo.processInfo.endActivity(activity) }
             activity = nil
             link = nil
+            pcScreens = []
+            updateLayout()
             window?.show(.idle, reason, isPaired: isPaired)
         }
+    }
+
+    /// Runs whenever a screen of either computer appears, disappears or changes.
+    private func updateLayout() {
+        let layout = DeskLayout(mac: Desk.macScreens(), pc: pcScreens, places: settings.places)
+        capture.layout = layout
+        window?.show(pcScreens.isEmpty ? nil : layout)
+    }
+
+    private func arranged(_ layout: DeskLayout) {
+        capture.layout = layout
+        settings.places.merge(layout.places) { _, new in new } // keeps places of monitors that are unplugged now
+        save()
+        window?.show(layout)
     }
 
     private func save() {

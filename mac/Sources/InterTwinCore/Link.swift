@@ -18,8 +18,8 @@ public enum LinkEvent: Sendable {
     case code(String)
     case paired(PairedPC)
     case ready
-    /// The pointer comes back, at this position along the edge.
-    case leave(UInt16)
+    /// The PC's monitors. Comes right after `ready`, and again whenever they change.
+    case screens([PCScreen])
     case ended(String)
 }
 
@@ -194,8 +194,8 @@ public final class Link {
         case .welcome where !isReady && (known != nil || isConfirmed):
             isReady = true
             onEvent(.ready)
-        case .leave where isReady:
-            onEvent(.leave(try frame.expect(size: 2).uint16(at: 0)))
+        case .screens where isReady:
+            onEvent(.screens(try PCScreen.list(from: frame)))
         case .reject:
             end(Link.explain(RejectReason(rawValue: try frame.expect(size: 1).payload[0])))
         default:

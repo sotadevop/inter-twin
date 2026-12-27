@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Net.NetworkInformation;
@@ -7,6 +8,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Microsoft.Win32;
 using InterTwin.Core;
 
 namespace InterTwin.App;
@@ -15,11 +17,10 @@ internal sealed class MainWindow : Form, ILinkHandler
 {
     private static readonly TimeSpan PairingTime = TimeSpan.FromMinutes(2);
 
-    private readonly PointerController pointer = new();
+    private readonly InputController input = new();
     private readonly Label address = new();
     private readonly Label status = new();
     private readonly Label code = new();
-    private readonly ComboBox screens = new();
     private readonly Button pair = new();
     private readonly Button match = new();
     private readonly Button reject = new();
@@ -31,7 +32,7 @@ internal sealed class MainWindow : Form, ILinkHandler
         Text = "InterTwin";
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
-        ClientSize = new Size(480, 330);
+        ClientSize = new Size(480, 280);
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
@@ -42,19 +43,9 @@ internal sealed class MainWindow : Form, ILinkHandler
         address.SetBounds(24, 20, 432, 50);
         address.Text = "Address for the Mac: " + LocalAddresses();
 
-        Label screensLabel = new() { Text = "Screen above the Mac:" };
-        screensLabel.SetBounds(24, 82, 160, 26);
-        screens.SetBounds(190, 78, 266, 28);
-        screens.DropDownStyle = ComboBoxStyle.DropDownList;
-        screens.FlatStyle = FlatStyle.Flat;
-        screens.BackColor = Color.FromArgb(50, 50, 50);
-        screens.ForeColor = ForeColor;
-        screens.SelectedIndexChanged += (_, _) => pointer.EntryScreen = (screens.SelectedItem as ScreenChoice)?.DeviceName;
-        FillScreens();
-
-        status.SetBounds(24, 122, 432, 50);
+        status.SetBounds(24, 74, 432, 50);
         status.Text = "Not connected.";
-        code.SetBounds(24, 172, 432, 60);
+        code.SetBounds(24, 128, 432, 60);
         code.Font = new Font("Segoe UI", 26f, FontStyle.Bold);
 
         Style(pair, "Pair a Mac", 24);
@@ -69,7 +60,8 @@ internal sealed class MainWindow : Form, ILinkHandler
         reject.Click += (_, _) => answer?.TrySetResult(false);
         ShowQuestion(false);
 
-        Controls.AddRange(new Control[] { address, screensLabel, screens, status, code, pair, match, reject });
+        SystemEvents.DisplaySettingsChanged += OnDisplaysChanged;
+        Controls.AddRange(new Control[] { address, status, code, pair, match, reject });
     }
 
     public void Use(LinkServer linkServer) => server = linkServer;
@@ -103,19 +95,22 @@ internal sealed class MainWindow : Form, ILinkHandler
         }
     }
 
-    public void Connected() => OnWindow(() => status.Text = "Connected. Move the Mac pointer over its top edge.");
+    public void Connected() => OnWindow(() => status.Text = "Connected. Arrange the screens in the Mac window.");
 
     public void Disconnected()
     {
-        pointer.Release();
+        input.Release();
         OnWindow(() => status.Text = "Not connected.");
     }
 
-    void ILinkHandler.Enter(ushort position) => pointer.Enter(position);
-    ushort? ILinkHandler.Move(double dx, double dy) => pointer.Move(dx, dy);
-    void ILinkHandler.Button(int button, bool down) => pointer.Button(button, down);
-    void ILinkHandler.Scroll(int dx, int dy) => pointer.Scroll(dx, dy);
-    void ILinkHandler.Leave() => pointer.Release();
+    IReadOnlyList<ScreenInfo> ILinkHandler.Screens() => input.RefreshScreens();
+    void ILinkHandler.Enter() => input.Enter();
+    void ILinkHandler.Point(int screen, ushort x, ushort y) => input.Point(screen, x, y);
+    void ILinkHandler.Button(int button, bool down) => input.Button(button, down);
+    void ILinkHandler.Scroll(int dx, int dy) => input.Scroll(dx, dy);
+    void ILinkHandler.Key(ushort code, bool isExtended, bool down) => input.Key(code, isExtended, down);
+    void ILinkHandler.Text(string text) => input.Text(text);
+    void ILinkHandler.Leave() => input.Release();
 
     protected override void OnHandleCreated(EventArgs e)
     {
@@ -127,14 +122,17 @@ internal sealed class MainWindow : Form, ILinkHandler
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        pointer.Release();
+        SystemEvents.DisplaySettingsChanged -= OnDisplaysChanged;
+        input.Release();
         base.OnFormClosing(e);
     }
+
+    private void OnDisplaysChanged(object sender, EventArgs e) => server?.ScreensChanged();
 
     private void Style(Button button, string text, int left)
     {
         button.Text = text;
-        button.SetBounds(left, 260, 140, 42);
+        button.SetBounds(left, 212, 140, 42);
         button.FlatStyle = FlatStyle.Flat;
         button.BackColor = Color.FromArgb(60, 60, 60);
     }
@@ -145,17 +143,6 @@ internal sealed class MainWindow : Form, ILinkHandler
         match.Visible = asking;
         reject.Visible = asking;
         pair.Visible = !asking;
-    }
-
-    private void FillScreens()
-    {
-        foreach (Screen screen in Screen.AllScreens)
-        {
-            screens.Items.Add(new ScreenChoice(screen, screens.Items.Count + 1));
-        }
-        // A laptop's own screen is usually the main one, so the other one is the likelier choice.
-        int external = Array.FindIndex(Screen.AllScreens, screen => !screen.Primary);
-        screens.SelectedIndex = Math.Max(external, 0);
     }
 
     /// <summary>Calls from the link arrive on other threads, but only the window's own thread may touch it.</summary>
@@ -183,12 +170,4 @@ internal sealed class MainWindow : Form, ILinkHandler
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
-
-    private sealed class ScreenChoice(Screen screen, int number)
-    {
-        public string DeviceName { get; } = screen.DeviceName;
-
-        public override string ToString() =>
-            $"Screen {number}: {screen.Bounds.Width} x {screen.Bounds.Height}{(screen.Primary ? " (main)" : "")}";
-    }
 }

@@ -1,4 +1,4 @@
-# InterTwin protocol, version 1
+# InterTwin protocol, version 2
 
 The Windows PC listens on TCP port 47800. The Mac connects to it. Everything travels
 inside TLS 1.2 or newer, with a self-signed certificate that the Windows app creates
@@ -25,12 +25,16 @@ All numbers are big-endian.
 | 7    | welcome | PC to Mac | empty: the link is ready |
 | 8    | reject  | PC to Mac | reason (1): 1 = version, 2 = unknown Mac, 3 = pairing is closed, 4 = declined |
 | 9    | ping    | both      | empty: the Mac sends one every 2 seconds, the PC echoes it |
-| 20   | enter   | Mac to PC | position along the edge (2), 0 = left, 65535 = right |
-| 21   | move    | Mac to PC | dx, dy (2 + 2, signed), in 1/16 points |
+| 19   | screens | PC to Mac | count (1), then for each: x, y (4 + 4, signed), width, height (2 + 2) in pixels, scaling in percent (2), id and label (each: length (1), UTF-8). Sent after welcome and after every change |
+| 20   | enter   | Mac to PC | empty: the pointer comes over |
+| 21   | point   | Mac to PC | place in the screen list (1), x, y (2 + 2), 0 to 65535 along each side |
 | 22   | button  | Mac to PC | button (1: 0 = left, 1 = right, 2 = middle), down (1) |
 | 23   | scroll  | Mac to PC | dx, dy (2 + 2, signed), in Windows wheel units (120 = one notch) |
-| 24   | leave   | PC to Mac | position along the edge (2): the pointer was pushed back over the edge |
-| 24   | leave   | Mac to PC | empty: the person switched back on the Mac |
+| 24   | leave   | Mac to PC | empty: the pointer is back on the Mac, let go of all keys and buttons |
+| 25   | key     | Mac to PC | flags (1: 1 = down, 2 = extended key), scan code (2) |
+| 26   | text    | Mac to PC | UTF-16: a finished symbol, typed as it is |
+
+The Mac knows how all screens stand on the desk, so it alone decides where the pointer is.
 
 If nothing arrives for 6 seconds, either side closes the link. The Mac then frees its
 pointer, and the PC releases every button it was holding.

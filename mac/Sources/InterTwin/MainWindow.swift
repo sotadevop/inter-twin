@@ -1,4 +1,5 @@
 import AppKit
+import InterTwinCore
 
 /// The small window with the address, the status and the pairing code.
 final class MainWindow: NSWindow {
@@ -10,6 +11,8 @@ final class MainWindow: NSWindow {
 
     enum Mode { case idle, connecting, asking, connected }
 
+    let desk = DeskView()
+    private let deskHint = NSTextField(wrappingLabelWithString: "")
     private let address = NSTextField()
     private let status = NSTextField(wrappingLabelWithString: "")
     private let code = NSTextField(labelWithString: "")
@@ -20,7 +23,7 @@ final class MainWindow: NSWindow {
     private var mode = Mode.idle
 
     init(host: String, isPaired: Bool, protectsMenuBar: Bool) {
-        super.init(contentRect: CGRect(x: 0, y: 0, width: 440, height: 280),
+        super.init(contentRect: CGRect(x: 0, y: 0, width: 440, height: 560),
                    styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
         title = "InterTwin"
         appearance = NSAppearance(named: .darkAqua)
@@ -38,17 +41,20 @@ final class MainWindow: NSWindow {
         protect.state = protectsMenuBar ? .on : .off
 
         let buttons = NSStackView(views: [main, match, forget])
-        let stack = NSStackView(views: [NSTextField(labelWithString: "Windows address"), address, status, code, buttons, protect])
+        let stack = NSStackView(views: [NSTextField(labelWithString: "Windows address"), address, status, code, buttons, desk, deskHint, protect])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 12
         stack.edgeInsets = NSEdgeInsets(top: 20, left: 24, bottom: 20, right: 24)
         contentView = stack
+        deskHint.textColor = .secondaryLabelColor
+        deskHint.widthAnchor.constraint(equalToConstant: 392).isActive = true
         address.widthAnchor.constraint(equalToConstant: 392).isActive = true
         status.widthAnchor.constraint(equalToConstant: 392).isActive = true
 
         show(.idle, isPaired ? "Not connected." : "Not paired yet. Click \"Pair a Mac\" on Windows, then Connect here.",
              isPaired: isPaired)
+        show(nil)
         center()
     }
 
@@ -61,6 +67,14 @@ final class MainWindow: NSWindow {
         main.title = mode == .idle ? "Connect" : (mode == .connected ? "Disconnect" : "Cancel")
         address.isEnabled = mode == .idle
         forget.isHidden = mode != .idle || !isPaired
+    }
+
+    func show(_ layout: DeskLayout?) {
+        desk.layout = layout
+        deskHint.stringValue = layout?.unreachable.isEmpty == false
+            ? "The red screen isn't connected to the Mac. Move it next to another screen."
+            : "Drag the purple Windows screens to where they stand on your desk."
+        deskHint.isHidden = layout == nil
     }
 
     @objc private func mainPressed() {

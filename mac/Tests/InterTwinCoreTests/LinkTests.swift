@@ -11,7 +11,7 @@ final class LinkTests: XCTestCase {
         return port
     }
 
-    func testPairsReconnectsAndGetsThePointerBack() throws {
+    func testPairsReconnectsAndControls() throws {
         let macID = Pairing.randomBytes(Pairing.macIDSize)
         var saved: PairedPC?
 
@@ -30,21 +30,24 @@ final class LinkTests: XCTestCase {
         first?.close()
 
         let known = try XCTUnwrap(saved)
-        let returned = expectation(description: "pointer returned")
+        let answered = expectation(description: "the PC got the position and the text")
+        var seen: [String] = []
         var second: Link?
         second = Link(host: "127.0.0.1", port: try port(), macID: macID, known: known) { event in
-            switch event {
-            case .ready:
-                second?.send(.enter(at: 100))
-                second?.send(.pair(.move, 0, 1600))
-            case .leave(let position):
-                XCTAssertEqual(position, 100)
-                returned.fulfill()
-            default: break
+            guard case .screens(let screens) = event else { return }
+            seen.append(screens[0].label)
+            if seen.count == 1 { // the first list comes by itself
+                XCTAssertEqual(screens[0].size, CGSize(width: 1280, height: 720))
+                second?.send(Frame(.enter))
+                second?.send(.point(screen: 0, x: 100, y: 65535))
+            } else if screens[0].label == "point 0 100 65535" {
+                second?.send(.text("\u{20AC}"))
+            } else if screens[0].label == "text \u{20AC}" {
+                answered.fulfill()
             }
         }
         second?.start()
-        wait(for: [returned], timeout: 15)
+        wait(for: [answered], timeout: 15)
         second?.close()
     }
 

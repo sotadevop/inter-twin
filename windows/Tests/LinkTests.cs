@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -31,7 +32,7 @@ public sealed class LinkTests : IDisposable
     public void Dispose() => server.Dispose();
 
     [Fact]
-    public async Task PairsThenReconnectsWithTheTokenAndMoves()
+    public async Task PairsThenReconnectsWithTheTokenAndControls()
     {
         byte[] token;
         using (FakeMac mac = await FakeMac.ConnectAsync(server.Port))
@@ -42,16 +43,23 @@ public sealed class LinkTests : IDisposable
             await mac.SendAsync(new Frame(FrameType.Confirm));
             token = (await mac.ReadAsync(FrameType.Token)).Expect(32).Payload;
             await mac.ReadAsync(FrameType.Welcome);
+            await mac.ReadAsync(FrameType.Screens);
         }
 
         using FakeMac again = await FakeMac.ConnectAsync(server.Port);
         await again.SendAsync(Hello(1, token));
         await again.ReadAsync(FrameType.Welcome);
-        await again.SendAsync(new Frame(FrameType.Enter, 0x80, 0));
-        await again.SendAsync(new Frame(FrameType.Move, 0, 16, 0xff, 0xe8));
-        Assert.Equal(0x1234, (await again.ReadAsync(FrameType.Leave)).UInt16At(0));
-        Assert.Contains("enter 32768", handler.Log);
-        Assert.Contains("move 1 -1.5", handler.Log);
+        await again.ReadAsync(FrameType.Screens);
+        await again.SendAsync(new Frame(FrameType.Enter));
+        await again.SendAsync(new Frame(FrameType.Point, 0, 0x80, 0, 0xff, 0xff));
+        await again.SendAsync(new Frame(FrameType.Key, 3, 0, 0x4B));
+        await again.SendAsync(new Frame(FrameType.Text, 0, 0x40, 0x20, 0xAC));
+        await again.SendAsync(new Frame(FrameType.Ping));
+        await again.ReadAsync(FrameType.Ping); // everything before it has been handled now
+        Assert.Equal(new[] { "enter", "point 0 32768 65535", "key 75 True True", "text @\u20ac" }, handler.Log);
+
+        server.ScreensChanged();
+        await again.ReadAsync(FrameType.Screens);
     }
 
     [Fact]
@@ -91,7 +99,7 @@ public sealed class LinkTests : IDisposable
     public async Task AStrangerCannotMoveThePointer()
     {
         using FakeMac mac = await FakeMac.ConnectAsync(server.Port);
-        await mac.SendAsync(new Frame(FrameType.Move, 0, 16, 0, 16));
+        await mac.SendAsync(new Frame(FrameType.Point, 0, 0, 16, 0, 16));
         await Assert.ThrowsAnyAsync<IOException>(() => mac.ReadAsync(FrameType.Welcome));
         Assert.Empty(handler.Log);
     }
@@ -169,12 +177,11 @@ public sealed class LinkTests : IDisposable
 
         public void Connected() { }
         public void Disconnected() { }
-        public void Enter(ushort position) => Log.Enqueue($"enter {position}");
-        public ushort? Move(double dx, double dy)
-        {
-            Log.Enqueue(FormattableString.Invariant($"move {dx} {dy}"));
-            return 0x1234;
-        }
+        public IReadOnlyList<ScreenInfo> Screens() => new[] { new ScreenInfo("a", "A", 0, 0, 1920, 1080, 1) };
+        public void Enter() => Log.Enqueue("enter");
+        public void Point(int screen, ushort x, ushort y) => Log.Enqueue($"point {screen} {x} {y}");
+        public void Key(ushort code, bool isExtended, bool down) => Log.Enqueue($"key {code} {isExtended} {down}");
+        public void Text(string text) => Log.Enqueue("text " + text);
         public void Button(int button, bool down) { }
         public void Scroll(int dx, int dy) { }
         public void Leave() { }

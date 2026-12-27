@@ -28,12 +28,11 @@ public class CoreTests
     [Fact]
     public async System.Threading.Tasks.Task FramesMatchTheSharedVectors()
     {
-        Frame move = await Frame.ReadAsync(new MemoryStream(Bytes("moveFrame")));
-        Assert.Equal(FrameType.Move, move.Type);
-        Assert.Equal(16, move.Int16At(0));
-        Assert.Equal(-24, move.Int16At(2));
-        Assert.Equal(Bytes("moveFrame"), move.Encode());
-        Assert.Equal(0x8000, (await Frame.ReadAsync(new MemoryStream(Bytes("enterFrame")))).UInt16At(0));
+        Frame scroll = await Frame.ReadAsync(new MemoryStream(Bytes("scrollFrame")));
+        Assert.Equal(FrameType.Scroll, scroll.Type);
+        Assert.Equal(16, scroll.Int16At(0));
+        Assert.Equal(-24, scroll.Int16At(2));
+        Assert.Equal(Bytes("scrollFrame"), scroll.Encode());
     }
 
     [Fact]
@@ -42,42 +41,18 @@ public class CoreTests
         await Assert.ThrowsAsync<InvalidDataException>(() => Frame.ReadAsync(new MemoryStream(new byte[] { 21, 0xff, 0xff })));
     }
 
-    // An external monitor (entry) with a laptop screen to its right that hangs lower.
-    private static readonly ScreenArea External = new(0, 0, 1920, 1080, 1);
-    private static readonly ScreenArea Laptop = new(1920, 400, 4480, 2000, 1.5);
-    private static PointerMap Map() => new(new[] { External, Laptop }, External);
-
     [Fact]
-    public void EntersAtTheBottomEdge()
+    public void PositionsReachTheCornersOfAScreen()
     {
-        PointerMap map = Map();
-        map.Enter(32768);
-        Assert.Equal(1079, map.Y);
-        Assert.InRange(map.X, 958, 961);
+        ScreenInfo screen = new("a", "A", -1920, 100, 1920, 1080, 1);
+        Assert.Equal((-1920, 100), screen.PixelAt(0, 0));
+        Assert.Equal((-1, 1179), screen.PixelAt(65535, 65535));
     }
 
     [Fact]
-    public void ASmallSlipDownStaysButAPushReturns()
+    public void TheScreenListMatchesTheSharedVector()
     {
-        PointerMap map = Map();
-        map.Enter(32768);
-        Assert.Null(map.Move(0, 3));
-        Assert.Null(map.Move(0, -100));
-        Assert.Null(map.Move(0, 100));
-        ushort? position = map.Move(0, 10);
-        Assert.NotNull(position);
-        Assert.InRange((int)position!.Value, 32700, 32830);
-    }
-
-    [Fact]
-    public void CrossesToTheOtherMonitorAndDoesNotReturnFromThere()
-    {
-        PointerMap map = Map();
-        map.Enter(65535);
-        Assert.Null(map.Move(0, -200));
-        Assert.Null(map.Move(50, 0));
-        Assert.True(map.X >= 1920);
-        for (int i = 0; i < 100; i++) { Assert.Null(map.Move(0, 100)); }
-        Assert.Equal(1999, map.Y);
+        ScreenInfo[] screens = { new("a1", "Main", 0, 0, 2560, 1600, 1.5), new("b2", "Side", -1920, 100, 1920, 1080, 1) };
+        Assert.Equal(Bytes("screensFrame"), ScreenInfo.Encode(screens).Encode());
     }
 }

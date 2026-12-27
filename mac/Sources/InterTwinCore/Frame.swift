@@ -2,7 +2,7 @@ import Foundation
 
 public enum FrameType: UInt8, Sendable {
     case hello = 1, commit, nonce, reveal, confirm, token, welcome, reject, ping
-    case enter = 20, move, button, scroll, leave
+    case screens = 19, enter, point, button, scroll, leave, key, text
 }
 
 public enum RejectReason: UInt8, Sendable {
@@ -15,7 +15,7 @@ public enum ProtocolError: Error {
 
 /// One message of the protocol described in protocol/README.md.
 public struct Frame: Equatable, Sendable {
-    public static let protocolVersion: UInt8 = 1
+    public static let protocolVersion: UInt8 = 2
     public static let maxPayload = 1024
     static let headerSize = 3
 
@@ -28,18 +28,24 @@ public struct Frame: Equatable, Sendable {
         self.payload = Data(payload) // a fresh copy, so its indices start at 0
     }
 
-    public static func enter(at position: UInt16) -> Frame { Frame(.enter, bytes(position)) }
+    public static func point(screen: UInt8, x: UInt16, y: UInt16) -> Frame {
+        Frame(.point, Data([screen]) + bytes(x) + bytes(y))
+    }
+
+    public static func key(_ code: UInt16, extended: Bool, down: Bool) -> Frame {
+        Frame(.key, Data([(down ? 1 : 0) | (extended ? 2 : 0)]) + bytes(code))
+    }
+
+    public static func text(_ text: String) -> Frame {
+        Frame(.text, text.utf16.prefix(maxPayload / 2).reduce(into: Data()) { $0 += bytes($1) })
+    }
 
     public static func button(_ button: UInt8, down: Bool) -> Frame {
         Frame(.button, Data([button, down ? 1 : 0]))
     }
 
-    public static func pair(_ type: FrameType, _ first: Int16, _ second: Int16) -> Frame {
-        Frame(type, bytes(UInt16(bitPattern: first)) + bytes(UInt16(bitPattern: second)))
-    }
-
-    public func uint16(at offset: Int) -> UInt16 {
-        UInt16(payload[offset]) << 8 | UInt16(payload[offset + 1])
+    public static func scroll(_ dx: Int16, _ dy: Int16) -> Frame {
+        Frame(.scroll, bytes(UInt16(bitPattern: dx)) + bytes(UInt16(bitPattern: dy)))
     }
 
     public func expect(size: Int) throws -> Frame {

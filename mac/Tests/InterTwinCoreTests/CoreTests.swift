@@ -26,19 +26,30 @@ final class CoreTests: XCTestCase {
     }
 
     func testFramesMatchTheSharedVectors() throws {
-        XCTAssertEqual(Frame.pair(.move, 16, -24).encoded(), try bytes("moveFrame"))
-        XCTAssertEqual(Frame.enter(at: 0x8000).encoded(), try bytes("enterFrame"))
+        XCTAssertEqual(Frame.scroll(16, -24).encoded(), try bytes("scrollFrame"))
+        XCTAssertEqual(Frame.point(screen: 1, x: 0x8000, y: 0xffff).encoded(), try bytes("pointFrame"))
+        XCTAssertEqual(Frame.text("@\u{20AC}").encoded(), try bytes("textFrame"))
+    }
+
+    func testReadsTheSharedScreenList() throws {
+        var reader = FrameReader()
+        reader.append(try bytes("screensFrame"))
+        let screens = try PCScreen.list(from: try XCTUnwrap(reader.next()))
+        XCTAssertEqual(screens.map(\.label), ["Main", "Side"])
+        XCTAssertEqual(screens[1].origin, CGPoint(x: -1920, y: 100))
+        XCTAssertEqual(screens[0].size.height, 1600 / 1.5, accuracy: 0.01)
+        XCTAssertThrowsError(try PCScreen.list(from: Frame(.screens, Data([3, 0, 0]))))
     }
 
     func testReaderHandlesFramesThatArriveInPieces() throws {
         var reader = FrameReader()
-        let stream = try bytes("moveFrame") + bytes("enterFrame")
+        let stream = try bytes("scrollFrame") + bytes("pointFrame")
         var frames: [Frame] = []
         for byte in stream {
             reader.append(Data([byte]))
             while let frame = try reader.next() { frames.append(frame) }
         }
-        XCTAssertEqual(frames, [Frame.pair(.move, 16, -24), Frame.enter(at: 0x8000)])
+        XCTAssertEqual(frames, [Frame.scroll(16, -24), Frame.point(screen: 1, x: 0x8000, y: 0xffff)])
     }
 
     func testReaderRefusesOversizedFrames() {
@@ -47,35 +58,16 @@ final class CoreTests: XCTestCase {
         XCTAssertThrowsError(try reader.next())
     }
 
-    private let screen = CGRect(x: 0, y: 0, width: 1000, height: 600)
-
-    func testOnlyMovingUpAtTheVeryEdgeCrosses() {
-        var detector = EdgeDetector()
-        let top = CGPoint(x: 500, y: 600)
-        XCTAssertNil(detector.moved(to: CGPoint(x: 500, y: 590), deltaY: -30, screen: screen)) // in the menu bar
-        XCTAssertNil(detector.moved(to: top, deltaY: 0, screen: screen)) // sideways along the edge
-        XCTAssertNil(detector.moved(to: top, deltaY: 5, screen: screen))
-        XCTAssertEqual(detector.moved(to: top, deltaY: -5, screen: screen), 32768)
-    }
-
-    func testMenuBarProtectionAsksForAPush() {
-        var detector = EdgeDetector(protectsMenuBar: true)
-        let top = CGPoint(x: 500, y: 600)
-        XCTAssertNil(detector.moved(to: top, deltaY: -15, screen: screen))
-        XCTAssertNil(detector.moved(to: CGPoint(x: 500, y: 590), deltaY: 10, screen: screen)) // starts over
-        XCTAssertNil(detector.moved(to: top, deltaY: -15, screen: screen))
-        XCTAssertEqual(detector.moved(to: top, deltaY: -15, screen: screen), 32768)
-    }
-
     func testSettingsFromTheFirstVersionStillOpen() throws {
         let old = #"{"macID":"AAAAAAAAAAAAAAAAAAAAAA==","host":"pc","pairedPC":{"certificateHash":"AQ==","token":"Ag=="}}"#
         let settings = try JSONDecoder().decode(Settings.self, from: Data(old.utf8))
         XCTAssertEqual(settings.pairedPC?.token, Data([2])) // nobody has to pair again after an update
         XCTAssertFalse(settings.protectsMenuBar)
+        XCTAssertEqual(settings.places, [:])
     }
 
     func testSmallMovementsAreNotLost() {
-        var accumulator = DeltaAccumulator(scale: 1)
+        var accumulator = DeltaAccumulator()
         XCTAssertNil(accumulator.add(0.4, 0))
         XCTAssertNil(accumulator.add(0.4, 0))
         let moved = accumulator.add(0.4, 0)

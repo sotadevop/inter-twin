@@ -7,7 +7,7 @@ namespace InterTwin.Core;
 public enum FrameType : byte
 {
     Hello = 1, Commit = 2, Nonce = 3, Reveal = 4, Confirm = 5, Token = 6, Welcome = 7, Reject = 8, Ping = 9,
-    Enter = 20, Move = 21, Button = 22, Scroll = 23, Leave = 24,
+    Screens = 19, Enter = 20, Point = 21, Button = 22, Scroll = 23, Leave = 24, Key = 25, Text = 26,
 }
 
 public enum RejectReason : byte { Version = 1, UnknownMac = 2, PairingClosed = 3, Declined = 4 }
@@ -15,7 +15,7 @@ public enum RejectReason : byte { Version = 1, UnknownMac = 2, PairingClosed = 3
 /// <summary>One message of the protocol described in protocol/README.md.</summary>
 public sealed class Frame
 {
-    public const byte ProtocolVersion = 1;
+    public const byte ProtocolVersion = 2;
     public const int MaxPayload = 1024;
     private const int HeaderSize = 3;
 
@@ -28,8 +28,6 @@ public sealed class Frame
 
     public FrameType Type { get; }
     public byte[] Payload { get; }
-
-    public static Frame Leave(ushort position) => new(FrameType.Leave, (byte)(position >> 8), (byte)position);
 
     public ushort UInt16At(int offset) => (ushort)((Payload[offset] << 8) | Payload[offset + 1]);
     public short Int16At(int offset) => (short)UInt16At(offset);

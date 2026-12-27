@@ -5,6 +5,7 @@ using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -83,7 +84,7 @@ internal sealed class LinkSession : IDisposable
             await SendAsync(frame.Expect(0)).ConfigureAwait(false);
             return true;
         }
-        if (IsReady()) { return await HandleControlAsync(frame).ConfigureAwait(false); }
+        if (IsReady()) { return HandleControl(frame); }
 
         switch (frame.Type)
         {
@@ -185,6 +186,19 @@ internal sealed class LinkSession : IDisposable
         server.Activate(this);
         lock (pairingGate) { ready = true; }
         await SendAsync(new Frame(FrameType.Welcome)).ConfigureAwait(false);
+        await SendAsync(ScreenInfo.Encode(handler.Screens())).ConfigureAwait(false);
+    }
+
+    public async Task TrySendScreensAsync()
+    {
+        try
+        {
+            await SendAsync(ScreenInfo.Encode(handler.Screens())).ConfigureAwait(false);
+        }
+        catch (Exception problem) when (problem is IOException or ObjectDisposedException or InvalidOperationException)
+        {
+            // The connection just ended, and the read loop deals with that.
+        }
     }
 
     private async Task<bool> RejectAsync(RejectReason reason)
@@ -193,18 +207,18 @@ internal sealed class LinkSession : IDisposable
         return false;
     }
 
-    private async Task<bool> HandleControlAsync(Frame frame)
+    private bool HandleControl(Frame frame)
     {
         if (!server.IsActive(this)) { return false; }
         switch (frame.Type)
         {
             case FrameType.Enter:
-                handler.Enter(frame.Expect(2).UInt16At(0));
+                frame.Expect(0);
+                handler.Enter();
                 break;
-            case FrameType.Move:
-                frame.Expect(4);
-                ushort? position = handler.Move(frame.Int16At(0) / 16.0, frame.Int16At(2) / 16.0);
-                if (position != null) { await SendAsync(Frame.Leave(position.Value)).ConfigureAwait(false); }
+            case FrameType.Point:
+                frame.Expect(5);
+                handler.Point(frame.Payload[0], frame.UInt16At(1), frame.UInt16At(3));
                 break;
             case FrameType.Button:
                 frame.Expect(2);
@@ -214,6 +228,15 @@ internal sealed class LinkSession : IDisposable
             case FrameType.Scroll:
                 frame.Expect(4);
                 handler.Scroll(frame.Int16At(0), frame.Int16At(2));
+                break;
+            case FrameType.Key:
+                frame.Expect(3);
+                if (frame.UInt16At(1) is 0 or > 0x7F) { throw new InvalidDataException("Unknown key."); }
+                handler.Key(frame.UInt16At(1), (frame.Payload[0] & 2) != 0, (frame.Payload[0] & 1) != 0);
+                break;
+            case FrameType.Text:
+                if (frame.Payload.Length % 2 != 0) { throw new InvalidDataException("Broken text."); }
+                handler.Text(Encoding.BigEndianUnicode.GetString(frame.Payload));
                 break;
             case FrameType.Leave:
                 frame.Expect(0);
