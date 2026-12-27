@@ -2,8 +2,8 @@ name: Build and test
 
 on:
   push:
-    branches: ["**"]
-  workflow_call: # release.yml runs the same build and tests
+    branches: ["**", "!main"] # release.yml tests main
+  workflow_call:
   workflow_dispatch:
 
 permissions:

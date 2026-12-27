@@ -1,6 +1,6 @@
 name: Release
 
-# Publishes the apps for Windows and the Mac by itself, as soon as main has a version number that
+# Tests main, and publishes the apps for Windows and the Mac by itself, as soon as main has a version number that
 # isn't released yet and all tests pass. So only raise the version when it should go out.
 # If a run failed for a temporary reason, such as a network error, it can also be started by hand under Actions.
 on:
@@ -39,8 +39,7 @@ jobs:
           echo "is-new=$is_new" >> "$GITHUB_OUTPUT"
 
   test:
-    needs: version
-    if: needs.version.outputs.is-new == 'true'
+    if: github.ref == 'refs/heads/main'
     uses: ./.github/workflows/build.yml
 
   # Always signed with the same key, so that macOS keeps InterTwin's permissions after an update.
