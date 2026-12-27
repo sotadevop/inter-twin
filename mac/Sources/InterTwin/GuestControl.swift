@@ -73,6 +73,7 @@ final class GuestControl {
         case .move(let delta): move(by: delta)
         case .button(0, down: false):
             awaitsFiles = false
+            files.letGo()
             press(0, down: false)
         case .button(let button, let down): press(button, down: down)
         case .scroll(let dx, let dy): scroll(dx, dy)

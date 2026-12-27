@@ -3,7 +3,7 @@
 Use a Mac and a Windows PC side by side as if they were one computer. Push the pointer
 over the edge of a Mac screen and it continues on the Windows screen that stands there.
 
-## What works in version 0.6
+## What works in version 0.7
 
 - The Mac's trackpad and keyboard steer Windows while the pointer is there.
 - **The way back:** the mouse and keyboard of the PC steer the Mac too. Push the Windows pointer
@@ -14,11 +14,12 @@ over the edge of a Mac screen and it continues on the Windows screen that stands
 - An optional protection for the menu bar: cross only after a short push at the top edge.
 - **Files:** drag files or folders over the edge, keep holding, and drop them into any Explorer
   folder. They are copied, so the originals stay on the Mac. Escape or going back cancels.
+- **Files, the other way:** the mouse of the PC drags files and folders from Windows into Finder. Escape cancels.
 - **Shared clipboard:** copy text or a picture on one computer, paste it on the other. It's off until
   you turn it on in the Mac window, see below.
 - Pairing with a 6-digit code, then an encrypted connection.
 
-Not there yet: dragging files from Windows to the Mac.
+Not there yet: dragging files from Windows to the Mac with the trackpad or mouse of the Mac.
 
 ## Keyboard
 
@@ -87,6 +88,9 @@ is nothing to install.
 - At most 10,000 files and folders at once. Aliases, links and `.DS_Store` files are left out.
 - Things that aren't files yet don't work, such as pictures straight from Photos or attachments from Mail.
 - Windows programs that run as administrator don't accept the drop. That's a Windows rule.
+- From Windows to the Mac, you can't go back to Windows while you hold the files. Press Escape instead.
+- From Windows to the Mac, Finder takes the files, and so do apps that can take files which don't exist yet.
+  Some apps don't. Drop the files in Finder first, and drag them on from there.
 
 ## Limits of the way back
 
@@ -112,8 +116,12 @@ is nothing to install.
 - Windows encrypts its saved keys for your user account.
 - The Mac keeps its token in the login keychain. InterTwin's certificate isn't from Apple, so macOS asks
   for your Mac password at the first connection after each update. Only enter it right after an update.
+  Versions before 0.6 kept the token in a file, which may still be in old backups. To make that copy useless,
+  press **Forget PC** and pair again.
 - The PC can read only files you dropped there, and only until they are copied. It asks by number,
   never by path. Windows checks all names, so a file can't end up outside the folder you chose.
+- The same goes for files from Windows. The Mac also never replaces a file, never makes one executable, and
+  marks each one as received, so macOS checks programs before their first start.
 - Whoever controls one of the paired computers controls the other. Pair only your own.
 - The Mac permission for the way back is powerful: macOS only gives it as a whole. The app is signed
   with a hardened runtime, so other programs can't load code into it to use that permission.

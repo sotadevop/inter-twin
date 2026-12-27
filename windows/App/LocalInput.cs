@@ -120,8 +120,8 @@ internal sealed class LocalInput : IDisposable
     {
         Stop();
         OnThread(Application.ExitThread);
-        catcher.Dispose();
         thread.Join(ExitLimit); // a window that is still open while the program ends can crash it
+        catcher.Dispose(); // last, because the other thread uses it
     }
 
     /// <summary>The Mac decides whether it's there, but it needs to know that files come along.</summary>
