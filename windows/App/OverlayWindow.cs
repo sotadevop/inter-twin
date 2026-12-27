@@ -40,6 +40,9 @@ internal abstract class OverlayWindow : Form
         PutOnTop(this);
     }
 
+    /// <summary>Whether a click at this point would really arrive here.</summary>
+    public bool IsAt(Point point) => WindowFromPoint(point) == Handle;
+
     /// <summary>
     /// Also puts it above other windows that want to be on top, such as Task Manager. BringToFront
     /// isn't reliable here, because Windows restricts it to the program in front.
@@ -50,6 +53,9 @@ internal abstract class OverlayWindow : Form
         IntPtr topmost = new(-1);
         SetWindowPos(window.Handle, topmost, 0, 0, 0, 0, keepSize | keepPlace | dontActivate);
     }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr WindowFromPoint(Point point);
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);

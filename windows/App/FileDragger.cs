@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Drawing;
 using System.Linq;
 using System.Threading;
@@ -18,6 +19,8 @@ namespace InterTwin.App;
 internal sealed class FileDragger : IDisposable
 {
     private static readonly TimeSpan StartLimit = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan PressLimit = TimeSpan.FromMilliseconds(200);
+    private static readonly TimeSpan RetryBreak = TimeSpan.FromMilliseconds(15);
     /// <summary>Windows needs a moment after the start before it notices that the button was let go.</summary>
     private static readonly TimeSpan SettleTime = TimeSpan.FromMilliseconds(80);
 
@@ -92,31 +95,44 @@ internal sealed class FileDragger : IDisposable
     {
         if (before != null) { await before.Ended.Task.ConfigureAwait(false); }
         isReady.Wait();
-        carrier!.BeginInvoke(new Action(() => Start(drag)));
-        await Task.Delay(StartLimit).ConfigureAwait(false);
-        if (drag.Started.Task.IsCompleted) { return; }
-        carrier!.BeginInvoke(new Action(() => GiveUp(drag)));
+        carrier!.BeginInvoke(new Action(() => _ = PressAsync(drag)));
     }
 
-    private void Start(Drag drag)
+    /// <summary>
+    /// Presses the virtual button on the tiny window. Another window can get in between, or the press
+    /// can get lost, so it tries again for a while. Runs on the carrier's thread.
+    /// </summary>
+    private async Task PressAsync(Drag drag)
     {
-        if (drag.IsCancelled)
-        {
-            End(drag);
-            drag.Offer.Finish();
-            return;
-        }
         current = drag;
-        Point pointer = Cursor.Position;
-        carrier!.ShowAt(pointer);
-        input.PressForDrag(pointer);
+        Stopwatch waited = Stopwatch.StartNew();
+        while (waited.Elapsed < StartLimit && !drag.IsCancelled)
+        {
+            Point pointer = Cursor.Position;
+            carrier!.ShowAt(pointer);
+            // Never press on anything else: that would be a click in whatever program is there.
+            if (carrier.IsAt(pointer))
+            {
+                drag.IsPressed = true;
+                input.PressForDrag(pointer);
+                await Task.WhenAny(drag.Started.Task, Task.Delay(PressLimit));
+                if (drag.Started.Task.IsCompleted) { return; }
+                drag.IsPressed = false; // a late press must not start a drag that is over at once
+                input.ReleaseAfterDrag();
+            }
+            await Task.Delay(RetryBreak);
+        }
+        carrier!.Hide();
+        End(drag);
+        drag.Offer.Finish();
+        if (!drag.IsCancelled) { report("Windows didn't start the drag. Is a program with administrator rights in front?"); }
     }
 
     /// <summary>Runs when the virtual button arrives at the tiny window. Returns after the drop.</summary>
     private void Perform()
     {
         Drag? drag = current;
-        if (drag == null || drag.Started.Task.IsCompleted) { return; }
+        if (drag == null || !drag.IsPressed || drag.Started.Task.IsCompleted) { return; }
         VirtualFiles files = new(drag.Offer, drag.Offer.Finish);
         try
         {
@@ -138,20 +154,9 @@ internal sealed class FileDragger : IDisposable
         Drag? drag = new[] { latest, current }.FirstOrDefault(known => known?.Offer.Id == offer);
         if (drag == null) { return; }
         if (cancel) { drag.IsCancelled = true; }
-        await drag.Started.Task.ConfigureAwait(false);
+        await Task.WhenAny(drag.Started.Task, drag.Ended.Task).ConfigureAwait(false);
         await Task.Delay(SettleTime).ConfigureAwait(false);
         if (drag == current) { input.ReleaseAfterDrag(); }
-    }
-
-    /// <summary>The virtual button never arrived at the tiny window.</summary>
-    private void GiveUp(Drag drag)
-    {
-        if (drag != current || drag.Started.Task.IsCompleted) { return; }
-        input.ReleaseAfterDrag();
-        carrier!.Hide();
-        End(drag);
-        drag.Offer.Finish();
-        report("Windows didn't start the drag. Is a program with administrator rights in front?");
     }
 
     private void End(Drag drag)
@@ -166,6 +171,7 @@ internal sealed class FileDragger : IDisposable
         public TaskCompletionSource<bool> Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource<bool> Ended { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public volatile bool IsCancelled;
+        public volatile bool IsPressed;
     }
 
     private sealed class CarrierWindow : OverlayWindow
