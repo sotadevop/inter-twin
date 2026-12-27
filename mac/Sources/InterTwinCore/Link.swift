@@ -46,6 +46,9 @@ public final class Link {
     private var isOpen = false
     private var startedAt = Date()
     private var lastHeard = Date()
+    private var pingSentAt: Date?
+    /// How long the latest ping took to the PC and back, in seconds.
+    public private(set) var roundTrip: TimeInterval?
     private var timer: Timer?
 
     public init(host: String, port: UInt16 = Link.defaultPort, macID: Data, known: PairedPC?,
@@ -88,6 +91,11 @@ public final class Link {
         send(Frame(.confirm))
     }
 
+    public func ping() {
+        if pingSentAt == nil { pingSentAt = Date() }
+        send(Frame(.ping))
+    }
+
     public func send(_ frame: Frame) {
         guard !hasEnded else { return }
         connection.send(content: frame.encoded(), completion: .contentProcessed { [weak self] error in
@@ -113,7 +121,7 @@ public final class Link {
         } else if Date().timeIntervalSince(lastHeard) > Link.silenceLimit {
             end("The PC stopped answering.")
         } else {
-            send(Frame(.ping))
+            ping()
         }
     }
 
@@ -165,7 +173,8 @@ public final class Link {
     private func handle(_ frame: Frame) throws {
         switch frame.type {
         case .ping:
-            break
+            if let pingSentAt { roundTrip = Date().timeIntervalSince(pingSentAt) }
+            pingSentAt = nil
         case .commit where known == nil && commitment == nil:
             commitment = try frame.expect(size: Pairing.secretSize).payload
             let nonce = Pairing.randomBytes(Pairing.secretSize)

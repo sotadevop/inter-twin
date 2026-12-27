@@ -41,6 +41,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
 
         capture.send = { [weak self] frame in self?.link?.send(frame) }
+        capture.ping = { [weak self] in self?.link?.ping() }
+        capture.timer.roundTrip = { [weak self] in self?.link?.roundTrip }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }

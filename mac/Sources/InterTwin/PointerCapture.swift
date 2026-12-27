@@ -13,9 +13,14 @@ final class PointerCapture {
     private static let wheelUnitsPerLine: CGFloat = 40
     /// How far the Mac pointer may wander if macOS refuses to freeze it.
     private static let allowedDrift: CGFloat = 100
+    /// How close to the edge the link is woken up, and how often.
+    private static let wakeDistance: CGFloat = 200
+    private static let wakeInterval: TimeInterval = 0.03
 
     /// Receives everything that has to go to Windows.
     var send: ((Frame) -> Void)?
+    var ping: (() -> Void)?
+    let timer = CrossingTimer()
 
     private(set) var isOnWindows = false
     private var isEnabled = false
@@ -28,6 +33,7 @@ final class PointerCapture {
     private var frozenAt = CGPoint.zero
     private var isCursorHidden = false
     private var skipsNextMovement = false
+    private var lastWakeAt: TimeInterval = 0
     private var previousApp: NSRunningApplication?
     private var observers: [NSObjectProtocol] = []
 
@@ -59,6 +65,7 @@ final class PointerCapture {
         let center = NotificationCenter.default
         observers = [
             center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                self?.timer.mark("in front")
                 self?.freeze()
             },
             // Command-Tab to another Mac app also brings the pointer back, so you can never get stuck.
@@ -132,13 +139,15 @@ final class PointerCapture {
         if isOnWindows { shields.forEach { $0.orderFrontRegardless() } } // a monitor was plugged in or out
     }
 
-    private func cross(at position: UInt16) {
+    private func cross(at position: UInt16, eventTime: TimeInterval) {
+        timer.start(eventTime: eventTime)
         isOnWindows = true
         movement = DeltaAccumulator(scale: 16)
         scrolling = DeltaAccumulator(scale: 1)
         skipsNextMovement = false
         frozenAt = NSEvent.mouseLocation
         send?(.enter(at: position))
+        ping?() // measures the link at this moment
 
         let front = NSWorkspace.shared.frontmostApplication
         previousApp = front == NSRunningApplication.current ? nil : front
@@ -146,8 +155,10 @@ final class PointerCapture {
         // The shield becomes the main window, so the InterTwin window stays where it was.
         shields.first?.makeKey()
         shields.first?.makeMain()
+        timer.mark("window shown")
         // The newer activate() leaves background apps in the background, so it doesn't fit here.
         NSApp.activate(ignoringOtherApps: true)
+        timer.mark("activation asked")
         freeze()
     }
 
@@ -173,6 +184,7 @@ final class PointerCapture {
 
         switch event.type {
         case .mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged:
+            timer.moved(eventTime: event.timestamp)
             if skipsNextMovement {
                 skipsNextMovement = false
             } else if let (dx, dy) = movement.add(event.deltaX, event.deltaY) {
@@ -206,11 +218,23 @@ final class PointerCapture {
     }
 
     private func watchForEdge(_ event: NSEvent) {
-        guard let screen = NSScreen.screens.first,
-              let position = detector.moved(to: NSEvent.mouseLocation, deltaY: event.deltaY, screen: screen.frame)
-        else { return }
+        guard let screen = NSScreen.screens.first else { return }
+        let location = NSEvent.mouseLocation
+        let distance = screen.frame.maxY - location.y
+        timer.pointerIsAtEdge(distance <= 2)
+        if distance < PointerCapture.wakeDistance && event.deltaY < 0 { wakeLink(at: event.timestamp) }
 
-        cross(at: position)
+        if let position = detector.moved(to: location, deltaY: event.deltaY, screen: screen.frame) {
+            cross(at: position, eventTime: event.timestamp)
+        }
+    }
+
+    /// Wi-Fi sleeps between messages, and the first one after a pause can take a tenth of a second
+    /// longer. A few pings on the way to the edge make sure it's awake when you cross.
+    private func wakeLink(at time: TimeInterval) {
+        guard time - lastWakeAt > PointerCapture.wakeInterval else { return }
+        lastWakeAt = time
+        ping?()
     }
 }
 
