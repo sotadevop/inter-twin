@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="back" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3550"/><stop offset="1" stop-color="#0e1424"/></linearGradient>
+    <linearGradient id="silver" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c3c9d4"/></linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6ba2ff"/><stop offset="1" stop-color="#3a78ee"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#back)"/>
+  <!-- Two screens woven into each other. Each path is open where it runs under the other one. No masks: SotaHub on Windows can't draw them. -->
+  <path d="M314 234V262A44 44 0 0 1 270 306H132A44 44 0 0 1 88 262V170A44 44 0 0 1 132 126H270A44 44 0 0 1 314 170V178" fill="none" stroke="url(#silver)" stroke-width="34"/>
+  <path d="M198 278V250A44 44 0 0 1 242 206H380A44 44 0 0 1 424 250V342A44 44 0 0 1 380 386H242A44 44 0 0 1 198 342V334" fill="none" stroke="url(#blue)" stroke-width="34"/>
+</svg>
