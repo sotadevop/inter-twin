@@ -24,13 +24,22 @@ internal sealed class VirtualFiles(FileOffer offer, Action finished) : ComDataOb
     private static readonly short DescriptorFormat = (short)RegisterClipboardFormat("FileGroupDescriptorW");
     private static readonly short ContentsFormat = (short)RegisterClipboardFormat("FileContents");
     private static readonly short EffectFormat = (short)RegisterClipboardFormat("Preferred DropEffect");
+    private static readonly short ZoneFormat = (short)RegisterClipboardFormat("ZoneIdentifier"); // CFSTR_ZONEIDENTIFIER
 
-    private static readonly FORMATETC[] Formats =
+    private static readonly FORMATETC[] BasicFormats =
     {
         Format(DescriptorFormat, TYMED.TYMED_HGLOBAL),
         Format(ContentsFormat, TYMED.TYMED_ISTREAM),
         Format(EffectFormat, TYMED.TYMED_HGLOBAL),
     };
+
+    /// <summary>
+    /// If the Mac downloaded one of the files, Explorer marks them all as downloaded. Windows then warns
+    /// before it starts such a program, as if this PC had downloaded it.
+    /// </summary>
+    private readonly FORMATETC[] formats = offer.Items.Any(item => item.IsFromInternet)
+        ? BasicFormats.Append(Format(ZoneFormat, TYMED.TYMED_HGLOBAL)).ToArray()
+        : BasicFormats;
 
     /// <summary>True while Explorer still copies in the background after the drop.</summary>
     public bool IsCopying { get; private set; }
@@ -55,7 +64,9 @@ internal sealed class VirtualFiles(FileOffer offer, Action finished) : ComDataOb
         }
 
         const int copy = 1; // DROPEFFECT_COPY: the original always stays on the Mac
-        byte[] bytes = format.cfFormat == DescriptorFormat ? Describe(offer.Items) : BitConverter.GetBytes(copy);
+        const int internet = 3; // URLZONE_INTERNET
+        byte[] bytes = format.cfFormat == DescriptorFormat ? Describe(offer.Items)
+            : BitConverter.GetBytes(format.cfFormat == ZoneFormat ? internet : copy);
         medium.tymed = TYMED.TYMED_HGLOBAL;
         medium.unionmember = Marshal.AllocHGlobal(bytes.Length);
         Marshal.Copy(bytes, 0, medium.unionmember, bytes.Length);
@@ -63,7 +74,7 @@ internal sealed class VirtualFiles(FileOffer offer, Action finished) : ComDataOb
 
     public int QueryGetData(ref FORMATETC format)
     {
-        foreach (FORMATETC known in Formats)
+        foreach (FORMATETC known in formats)
         {
             if (known.cfFormat == format.cfFormat && (known.tymed & format.tymed) != 0 && format.dwAspect == DVASPECT.DVASPECT_CONTENT)
             {
@@ -76,7 +87,7 @@ internal sealed class VirtualFiles(FileOffer offer, Action finished) : ComDataOb
     public IEnumFORMATETC EnumFormatEtc(DATADIR direction)
     {
         if (direction != DATADIR.DATADIR_GET) { throw new COMException("Only reading is possible.", NotImplemented); }
-        Marshal.ThrowExceptionForHR(SHCreateStdEnumFmtEtc((uint)Formats.Length, Formats, out IEnumFORMATETC list));
+        Marshal.ThrowExceptionForHR(SHCreateStdEnumFmtEtc((uint)formats.Length, formats, out IEnumFORMATETC list));
         return list;
     }
 

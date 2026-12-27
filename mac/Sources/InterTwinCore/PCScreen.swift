@@ -25,7 +25,8 @@ public struct PCScreen: Equatable, Sendable {
             let x = Int32(bitPattern: try reader.uint32())
             let y = Int32(bitPattern: try reader.uint32())
             let width = try reader.uint16(), height = try reader.uint16(), percent = try reader.uint16()
-            guard width > 0, height > 0, (50...1000).contains(percent) else {
+            // Real monitors are much larger. Tiny ones would break the calculations with positions.
+            guard width >= 100, height >= 100, (50...1000).contains(percent) else {
                 throw ProtocolError.malformed("a screen has an impossible size")
             }
             let scale = CGFloat(percent) / 100

@@ -96,13 +96,21 @@ is nothing to install.
 ## Security
 
 - Nothing is accepted without pairing, and pairing only works for 2 minutes after a click.
+- Windows only answers devices on your own network, never addresses from the internet. Whoever hasn't
+  shown a valid token after 10 seconds is disconnected, and no device can use up all connections.
+- **Lost or sold a Mac?** Click **Forget Macs** on Windows. That disconnects it at once and locks it out.
+- Recorded traffic stays secret even if someone steals a key later, because each connection makes new keys.
 - The Mac accepts only the certificate it saw during pairing. The PC accepts only the token it gave out.
 - Windows encrypts its saved keys for your user account.
 - **Known limit:** the Mac keeps its token in a file that only your account can read, not in
   the keychain. The keychain needs a signed app, which comes with a later version.
 - The PC can read only files you dropped there, and only until they are copied. It asks by number,
   never by path. Windows checks all names, so a file can't end up outside the folder you chose.
+- Files that the Mac downloaded from the internet count as downloads on Windows too, so Windows warns
+  before it starts them. If one dropped file is a download, all files of that drop are marked.
 - Whoever controls one of the paired computers controls the other. Pair only your own.
+- The apps use no code from other people. The packages for the tests are pinned by checksum, and never run
+  on the computer that builds the released program.
 - The Mac permission for the way back is powerful: macOS only gives it as a whole. The app is signed
   with a hardened runtime, so other programs can't load code into it to use that permission.
 

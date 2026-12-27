@@ -37,6 +37,10 @@ public final class Link {
     private static let pingInterval: TimeInterval = 2
     private static let silenceLimit: TimeInterval = 6
     private static let connectLimit: TimeInterval = 10
+    private static let cipherSuites: [tls_ciphersuite_t] = [
+        .AES_256_GCM_SHA384, .AES_128_GCM_SHA256, .CHACHA20_POLY1305_SHA256, // TLS 1.3
+        .ECDHE_RSA_WITH_AES_256_GCM_SHA384, .ECDHE_RSA_WITH_AES_128_GCM_SHA256, .ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
+    ]
 
     private let macID: Data
     private let known: PairedPC?
@@ -71,6 +75,9 @@ public final class Link {
 
         let tls = NWProtocolTLS.Options()
         sec_protocol_options_set_min_tls_protocol_version(tls.securityProtocolOptions, .TLSv12)
+        // Only methods that make a new key for each connection. A key that is stolen later can't decrypt
+        // what was recorded before.
+        for suite in Link.cipherSuites { sec_protocol_options_append_tls_ciphersuite(tls.securityProtocolOptions, suite) }
         // The certificate is self-signed, so macOS can't judge it. A known PC must show exactly the
         // certificate from pairing. For a new PC, the 6-digit code covers the certificate.
         sec_protocol_options_set_verify_block(tls.securityProtocolOptions, { _, trust, complete in

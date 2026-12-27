@@ -9,11 +9,11 @@ public static class Certificates
 {
     public static byte[] CreatePfx()
     {
-        using RSA key = RSA.Create(2048);
+        using RSA key = RSA.Create(3072);
         CertificateRequest request = new("CN=InterTwin", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-        // Apple's TLS refuses certificates whose key usage doesn't allow signatures.
-        request.CertificateExtensions.Add(new X509KeyUsageExtension(
-            X509KeyUsageFlags.DigitalSignature | X509KeyUsageFlags.KeyEncipherment, critical: true));
+        // Only for signatures, which Apple's TLS insists on. Older TLS methods that encrypt with this key are
+        // ruled out: with those, a key stolen later could decrypt everything that was recorded before.
+        request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, critical: true));
         request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension(
             new OidCollection { new Oid("1.3.6.1.5.5.7.3.1") }, critical: false)); // TLS server
 

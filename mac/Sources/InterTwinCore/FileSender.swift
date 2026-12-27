@@ -117,11 +117,22 @@ private final class PieceReader: @unchecked Sendable { // only used on the disk 
     func read(_ request: ReadRequest, from url: URL) throws -> Data {
         if open?.offer != request.offer || open?.item != request.item {
             open = nil // closes the file before
-            open = (request.offer, request.item, try FileHandle(forReadingFrom: url))
+            open = (request.offer, request.item, try PieceReader.openFile(url))
         }
         guard let handle = open?.handle else { return Data() }
         try handle.seek(toOffset: request.offset)
         return try handle.read(upToCount: request.length) ?? Data()
+    }
+
+    /// The list was made a moment ago. If something else is in the file's place now, such as a link to
+    /// another file, it isn't what the person dropped.
+    private static func openFile(_ url: URL) throws -> FileHandle {
+        let file = Darwin.open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard file >= 0 else { throw CocoaError(.fileReadNoPermission) }
+        let handle = FileHandle(fileDescriptor: file, closeOnDealloc: true)
+        var info = stat()
+        guard fstat(file, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { throw CocoaError(.fileReadUnknown) }
+        return handle
     }
 
     func close(offer: UInt32) {

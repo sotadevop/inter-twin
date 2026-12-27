@@ -33,6 +33,7 @@ internal sealed class Macs : IPairedMacs
     private readonly ConcurrentDictionary<Guid, byte[]> saved = new();
     public byte[]? TokenHash(Guid mac) => saved.TryGetValue(mac, out byte[]? hash) ? hash : null;
     public void Save(Guid mac, byte[] tokenHash) => saved[mac] = tokenHash;
+    public void Clear() => saved.Clear();
 }
 
 internal sealed class Handler : ILinkHandler

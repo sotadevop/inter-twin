@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net.Security;
@@ -15,6 +16,10 @@ namespace InterTwin.Core;
 internal sealed class LinkSession : IDisposable
 {
     private static readonly TimeSpan SilenceLimit = TimeSpan.FromSeconds(6);
+    /// <summary>How long a stranger may stay without proving who they are.</summary>
+    private static readonly TimeSpan GreetingLimit = TimeSpan.FromSeconds(10);
+    /// <summary>Comparing the codes takes a person a moment.</summary>
+    private static readonly TimeSpan PairingLimit = TimeSpan.FromMinutes(3);
 
     private readonly LinkServer server;
     private readonly TcpClient client;
@@ -30,9 +35,11 @@ internal sealed class LinkSession : IDisposable
     private readonly IncomingFiles files;
     private readonly InputQueue input;
 
+    private readonly Stopwatch age = Stopwatch.StartNew();
     private long lastHeard = DateTime.UtcNow.Ticks;
     private Guid mac;
     private byte[]? pcNonce;
+    private volatile bool isPairing;
     private bool codeShown;
     private bool confirmedHere;
     private bool confirmedOnMac;
@@ -48,7 +55,7 @@ internal sealed class LinkSession : IDisposable
         stream = new SslStream(client.GetStream(), leaveInnerStreamOpen: false);
         files = new IncomingFiles(SendAsync);
         input = new InputQueue(SendAsync);
-        watchdog = new Timer(_ => CloseIfSilent(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+        watchdog = new Timer(_ => CloseIfOverdue(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
     }
 
     public async Task RunAsync()
@@ -82,10 +89,11 @@ internal sealed class LinkSession : IDisposable
         if (IsReady()) { input.Add(frame); }
     }
 
-    private void CloseIfSilent()
+    private void CloseIfOverdue()
     {
         long silence = DateTime.UtcNow.Ticks - Interlocked.Read(ref lastHeard);
-        if (silence > SilenceLimit.Ticks) { Close(); }
+        bool isTooSlow = !IsReady() && age.Elapsed > (isPairing ? PairingLimit : GreetingLimit);
+        if (silence > SilenceLimit.Ticks || isTooSlow) { Close(); }
     }
 
     /// <summary>Returns false when the connection should end.</summary>
@@ -143,6 +151,7 @@ internal sealed class LinkSession : IDisposable
         }
 
         if (!server.TakePairingSlot()) { return await RejectAsync(RejectReason.PairingClosed).ConfigureAwait(false); }
+        isPairing = true;
         pcNonce = Pairing.RandomSecret();
         await SendAsync(new Frame(FrameType.Commit, Pairing.Commitment(pcNonce))).ConfigureAwait(false);
         return true;

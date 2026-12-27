@@ -23,7 +23,7 @@ internal sealed class IncomingFiles(Func<Frame, Task> send) : IRemoteFiles
     private int skipped;
     private List<OfferedItem> items = new();
 
-    /// <summary>Item: offer (4), flags (1: 1 = folder), size (8), path (UTF-8, "/" between folders).</summary>
+    /// <summary>Item: offer (4), flags (1: 1 = folder, 2 = from the internet), size (8), path (UTF-8, "/" between folders).</summary>
     public void AddItem(Frame frame)
     {
         if (frame.Payload.Length <= ItemHeader) { throw new InvalidDataException("An offered file has no name."); }
@@ -39,7 +39,7 @@ internal sealed class IncomingFiles(Func<Frame, Task> send) : IRemoteFiles
         long size = ((long)frame.UInt32At(5) << 32) | frame.UInt32At(9);
         if (size < 0) { throw new InvalidDataException("An offered file has an impossible size."); }
         string? path = SafePath.FromMac(Encoding.UTF8.GetString(frame.Payload, ItemHeader, frame.Payload.Length - ItemHeader));
-        if (path == null) { skipped++; } else { items.Add(new OfferedItem(received, path, (frame.Payload[4] & 1) != 0, size)); }
+        if (path == null) { skipped++; } else { items.Add(new OfferedItem(received, path, (frame.Payload[4] & 1) != 0, size, (frame.Payload[4] & 2) != 0)); }
         received++;
     }
 

@@ -24,6 +24,7 @@ internal sealed class MainWindow : Form, ILinkHandler
     private readonly Label status = new();
     private readonly Label code = new();
     private readonly Button pair = new();
+    private readonly Button forget = new();
     private readonly Button match = new();
     private readonly Button reject = new();
     private LinkServer? server;
@@ -58,6 +59,8 @@ internal sealed class MainWindow : Form, ILinkHandler
             server?.OpenPairing(PairingTime);
             status.Text = "Ready to pair for 2 minutes. Now press Connect on the Mac.";
         };
+        Style(forget, "Forget Macs", 180);
+        forget.Click += (_, _) => ForgetMacs();
         Style(match, "Codes match", 24);
         match.Click += (_, _) => answer?.TrySetResult(true);
         Style(reject, "They differ", 180);
@@ -66,7 +69,7 @@ internal sealed class MainWindow : Form, ILinkHandler
 
         SystemEvents.DisplaySettingsChanged += OnDisplaysChanged;
         SystemEvents.SessionSwitch += OnSessionSwitch;
-        Controls.AddRange(new Control[] { address, status, code, pair, match, reject });
+        Controls.AddRange(new Control[] { address, status, code, pair, forget, match, reject });
     }
 
     public void Use(LinkServer linkServer) => server = linkServer;
@@ -164,6 +167,14 @@ internal sealed class MainWindow : Form, ILinkHandler
     /// <summary>On the lock screen, the mouse and keyboard have to work here, and those of the Mac over there.</summary>
     private void OnSessionSwitch(object sender, SessionSwitchEventArgs e) => local.Separate();
 
+    private void ForgetMacs()
+    {
+        const string question = "Forget all paired Macs? They can't connect any more until you pair them again.";
+        if (MessageBox.Show(this, question, Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) { return; }
+        server?.ForgetMacs();
+        status.Text = "All Macs are forgotten. Click \"Pair a Mac\" to connect one again.";
+    }
+
     private void Style(Button button, string text, int left)
     {
         button.Text = text;
@@ -178,6 +189,7 @@ internal sealed class MainWindow : Form, ILinkHandler
         match.Visible = asking;
         reject.Visible = asking;
         pair.Visible = !asking;
+        forget.Visible = !asking;
     }
 
     /// <summary>Calls from the link arrive on other threads, but only the window's own thread may touch it.</summary>

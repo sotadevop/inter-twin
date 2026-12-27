@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -105,14 +106,60 @@ public sealed class LinkTests : IDisposable
     }
 
     [Fact]
+    public async Task AStrangerIsDisconnectedEvenIfTheyKeepSendingPings()
+    {
+        using FakeMac mac = await FakeMac.ConnectAsync(server.Port);
+        Stopwatch waited = Stopwatch.StartNew();
+        await Assert.ThrowsAnyAsync<IOException>(async () =>
+        {
+            while (waited.Elapsed < TimeSpan.FromSeconds(20))
+            {
+                await mac.SendAsync(new Frame(FrameType.Ping));
+                await mac.ReadAsync(FrameType.Ping);
+                await Task.Delay(500);
+            }
+        });
+        Assert.InRange(waited.Elapsed.TotalSeconds, 8, 15);
+    }
+
+    [Fact]
+    public async Task OneAddressCannotUseUpAllConnections()
+    {
+        using FakeMac trusted = await ConnectKnownAsync(); // doesn't count, because it has proven who it is
+        List<FakeMac> strangers = new();
+        try
+        {
+            for (int i = 0; i < 4; i++) { strangers.Add(await FakeMac.ConnectAsync(server.Port)); }
+            await Assert.ThrowsAnyAsync<Exception>(() => FakeMac.ConnectAsync(server.Port));
+        }
+        finally { strangers.ForEach(stranger => stranger.Dispose()); }
+        await trusted.SendAsync(new Frame(FrameType.Ping));
+        await trusted.ReadAsync(FrameType.Ping);
+    }
+
+    [Fact]
+    public async Task AForgottenMacIsDisconnectedAndCannotComeBack()
+    {
+        byte[] token = Pairing.RandomSecret();
+        using FakeMac mac = await ConnectKnownAsync(token);
+        server.ForgetMacs();
+        await Assert.ThrowsAnyAsync<IOException>(() => mac.ReadAsync(FrameType.Ping));
+
+        using FakeMac again = await FakeMac.ConnectAsync(server.Port);
+        await again.SendAsync(Hello(1, token));
+        Assert.Equal((byte)RejectReason.UnknownMac, (await again.ReadAsync(FrameType.Reject)).Payload[0]);
+    }
+
+    [Fact]
     public async Task FilesAreOfferedAndReadByNumber()
     {
         using FakeMac mac = await ConnectKnownAsync();
-        await mac.SendAsync(Item(7, "Trip/a.txt", 5));
+        await mac.SendAsync(Item(7, "Trip/a.txt", 5, flags: 2));
         await mac.SendAsync(Item(7, "../evil.txt", 5));
         await mac.SendAsync(new Frame(FrameType.OfferEnd, 0, 0, 0, 7, 0, 0, 0, 2));
         FileOffer offer = await handler.Offer.Task;
         Assert.Equal("Trip\\a.txt", Assert.Single(offer.Items).Path);
+        Assert.True(offer.Items[0].IsFromInternet);
         Assert.Equal(1, offer.Skipped);
 
         Task<string> reading = Task.Run(() =>
@@ -145,9 +192,9 @@ public sealed class LinkTests : IDisposable
         await Assert.ThrowsAsync<IOException>(() => reading);
     }
 
-    private async Task<FakeMac> ConnectKnownAsync()
+    private async Task<FakeMac> ConnectKnownAsync(byte[]? knownToken = null)
     {
-        byte[] token = Pairing.RandomSecret();
+        byte[] token = knownToken ?? Pairing.RandomSecret();
         macs.Save(new Guid(MacId), Pairing.Hash(token));
         FakeMac mac = await FakeMac.ConnectAsync(server.Port);
         await mac.SendAsync(Hello(1, token));
@@ -156,8 +203,8 @@ public sealed class LinkTests : IDisposable
         return mac;
     }
 
-    private static Frame Item(byte offer, string path, byte size) => new(FrameType.OfferItem,
-        new byte[] { 0, 0, 0, offer, 0, 0, 0, 0, 0, 0, 0, 0, size }.Concat(System.Text.Encoding.UTF8.GetBytes(path)).ToArray());
+    private static Frame Item(byte offer, string path, byte size, byte flags = 0) => new(FrameType.OfferItem,
+        new byte[] { 0, 0, 0, offer, flags, 0, 0, 0, 0, 0, 0, 0, size }.Concat(System.Text.Encoding.UTF8.GetBytes(path)).ToArray());
 
     private static Frame Hello(byte kind, byte[]? token = null) =>
         new(FrameType.Hello, new[] { Frame.ProtocolVersion, kind }.Concat(MacId).Concat(token ?? Array.Empty<byte>()).ToArray());
@@ -216,6 +263,7 @@ public sealed class LinkTests : IDisposable
         private readonly ConcurrentDictionary<Guid, byte[]> saved = new();
         public byte[]? TokenHash(Guid mac) => saved.TryGetValue(mac, out byte[]? hash) ? hash : null;
         public void Save(Guid mac, byte[] tokenHash) => saved[mac] = tokenHash;
+        public void Clear() => saved.Clear();
     }
 
     private sealed class FakeHandler : ILinkHandler

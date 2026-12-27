@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
@@ -15,6 +16,7 @@ public interface IPairedMacs
 {
     byte[]? TokenHash(Guid mac);
     void Save(Guid mac, byte[] tokenHash);
+    void Clear();
 }
 
 /// <summary>What the app does with things that arrive. Calls come from background threads.</summary>
@@ -51,14 +53,17 @@ public interface ILinkHandler
 public sealed class LinkServer : IDisposable
 {
     public const int DefaultPort = 47800;
-    private const int MaxConnections = 8;
+    // A paired Mac needs one connection. The rest is for reconnecting, and keeps other devices from using up all places.
+    private const int MaxStrangers = 32;
+    private const int MaxStrangersPerAddress = 4;
 
     private readonly X509Certificate2 certificate;
     private readonly IPairedMacs macs;
     private readonly ILinkHandler handler;
     private readonly TcpListener listener;
     private readonly object gate = new();
-    private int connections;
+    /// <summary>Connections that haven't proven yet that they come from a paired Mac.</summary>
+    private readonly Dictionary<LinkSession, IPAddress> strangers = new();
     private DateTime pairingOpenUntil = DateTime.MinValue;
     private LinkSession? active;
     private bool stopped;
@@ -84,6 +89,20 @@ public sealed class LinkServer : IDisposable
     public void OpenPairing(TimeSpan duration)
     {
         lock (gate) { pairingOpenUntil = DateTime.UtcNow + duration; }
+    }
+
+    /// <summary>For a Mac that was lost, sold or replaced: no Mac can connect any more without pairing again.</summary>
+    public void ForgetMacs()
+    {
+        List<LinkSession> sessions;
+        lock (gate)
+        {
+            macs.Clear();
+            pairingOpenUntil = DateTime.MinValue;
+            sessions = new List<LinkSession>(strangers.Keys); // one of them may just have shown its token
+            if (active != null) { sessions.Add(active); }
+        }
+        foreach (LinkSession session in sessions) { session.Close(); }
     }
 
     /// <summary>Tells the Mac that a monitor was plugged in, removed or changed.</summary>
@@ -120,6 +139,7 @@ public sealed class LinkServer : IDisposable
         {
             previous = active;
             active = session;
+            strangers.Remove(session);
         }
         previous?.Close();
         handler.Connected();
@@ -133,13 +153,16 @@ public sealed class LinkServer : IDisposable
     public void Dispose()
     {
         LinkSession? session;
+        List<LinkSession> waiting;
         lock (gate)
         {
             stopped = true;
             session = active;
+            waiting = new List<LinkSession>(strangers.Keys);
         }
         listener.Stop();
         session?.Close();
+        foreach (LinkSession stranger in waiting) { stranger.Close(); }
     }
 
     private async Task AcceptAsync()
@@ -153,13 +176,6 @@ public sealed class LinkServer : IDisposable
             }
             catch (Exception) when (IsStopped()) { return; }
             catch (SocketException) { continue; } // one failed connection must not stop the others
-
-            if (Interlocked.Increment(ref connections) > MaxConnections)
-            {
-                Interlocked.Decrement(ref connections);
-                client.Close();
-                continue;
-            }
             _ = ServeAsync(client);
         }
     }
@@ -169,12 +185,25 @@ public sealed class LinkServer : IDisposable
         lock (gate) { return stopped; }
     }
 
+    private bool Admit(LinkSession session, IPAddress address)
+    {
+        if (!LocalNetwork.Contains(address)) { return false; }
+        lock (gate)
+        {
+            if (stopped || strangers.Count >= MaxStrangers
+                || strangers.Values.Count(address.Equals) >= MaxStrangersPerAddress) { return false; }
+            strangers.Add(session, address);
+            return true;
+        }
+    }
+
     private async Task ServeAsync(TcpClient client)
     {
-        client.NoDelay = true; // small, frequent messages: send each one at once
         using LinkSession session = new(this, client, certificate, macs, handler);
         try
         {
+            client.NoDelay = true; // small, frequent messages: send each one at once
+            if (!Admit(session, ((IPEndPoint)client.Client.RemoteEndPoint!).Address)) { return; }
             await session.RunAsync().ConfigureAwait(false);
         }
         catch (Exception problem) when (problem is System.IO.IOException or ObjectDisposedException or AuthenticationException
@@ -184,10 +213,10 @@ public sealed class LinkServer : IDisposable
         }
         finally
         {
-            Interlocked.Decrement(ref connections);
             bool wasActive;
             lock (gate)
             {
+                strangers.Remove(session);
                 wasActive = ReferenceEquals(active, session);
                 if (wasActive) { active = null; }
             }

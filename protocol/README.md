@@ -2,7 +2,7 @@
 
 The Windows PC listens on TCP port 47800. The Mac connects to it. Everything travels
 inside TLS 1.2 or newer, with a self-signed certificate that the Windows app creates
-on its first start.
+on its first start. The Mac only accepts cipher suites with forward secrecy (ECDHE).
 
 ## Frames
 
@@ -33,7 +33,7 @@ All numbers are big-endian.
 | 24   | leave   | Mac to PC | empty: the pointer is back on the Mac, let go of all keys and buttons |
 | 25   | key     | both      | flags (1: 1 = down, 2 = extended key), scan code (2), plain (2), typed (2): what the key types on the sending side without modifiers, and what the person typed. UTF-16, 0 if nothing or on the way up |
 | 26   | text    | both      | UTF-16: a finished symbol, typed as it is |
-| 30   | offer item   | Mac to PC | offer (4), flags (1: 1 = folder), size (8), path (UTF-8, "/" between folders) |
+| 30   | offer item   | Mac to PC | offer (4), flags (1: 1 = folder, 2 = downloaded from the internet), size (8), path (UTF-8, "/" between folders) |
 | 31   | offer end    | Mac to PC | offer (4), number of items (4): the person holds these files over Windows |
 | 32   | drop         | Mac to PC | offer (4): the person let go |
 | 33   | offer cancel | Mac to PC | offer (4): the person went back to the Mac or pressed Escape |
@@ -51,6 +51,9 @@ All numbers are big-endian.
 dx and dy count sixteenths of a point: a pixel divided by the display scaling, times 16.
 
 The Mac knows how all screens stand on the desk, so it alone decides where the pointer is.
+
+The PC only accepts private IPv4 addresses. It closes a connection that isn't trusted after 10 seconds, or
+3 minutes while pairing, and allows 4 such connections per address.
 
 If nothing arrives for 6 seconds, either side closes the link. The Mac then frees its
 pointer, and the PC releases every button it was holding.

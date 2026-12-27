@@ -39,16 +39,30 @@ internal sealed class Storage : IPairedMacs
         lock (gate)
         {
             macs[mac] = tokenHash;
-            using MemoryStream stream = new();
-            using BinaryWriter writer = new(stream);
-            writer.Write(macs.Count);
-            foreach (KeyValuePair<Guid, byte[]> entry in macs)
-            {
-                writer.Write(entry.Key.ToByteArray());
-                writer.Write(entry.Value);
-            }
-            writer.Flush();
-            Write("macs.bin", stream.ToArray());
+            SaveMacs();
+        }
+    }
+
+    private void SaveMacs()
+    {
+        using MemoryStream stream = new();
+        using BinaryWriter writer = new(stream);
+        writer.Write(macs.Count);
+        foreach (KeyValuePair<Guid, byte[]> entry in macs)
+        {
+            writer.Write(entry.Key.ToByteArray());
+            writer.Write(entry.Value);
+        }
+        writer.Flush();
+        Write("macs.bin", stream.ToArray());
+    }
+
+    public void Clear()
+    {
+        lock (gate)
+        {
+            macs.Clear();
+            SaveMacs();
         }
     }
 

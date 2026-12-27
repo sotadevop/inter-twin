@@ -40,12 +40,27 @@ public class CoreTests
     [InlineData("a:b?.txt", "a_b_.txt")]
     [InlineData("C:\\Windows\\x.dll", "C__Windows_x.dll")]
     [InlineData("con.txt", "_con.txt")]
+    [InlineData("COM\u00b9.txt", "_COM\u00b9.txt")]
+    [InlineData("photo\u202Egpj.exe", "photo_gpj.exe")]
     [InlineData("name. ", "name")]
     [InlineData("../../Startup/evil.exe", null)]
     [InlineData("/etc/passwd", null)]
     [InlineData("a//b", null)]
     public void NamesFromTheMacCannotLeaveTheChosenFolder(string mac, string? windows) =>
         Assert.Equal(windows, SafePath.FromMac(mac));
+
+    [Theory]
+    [InlineData("192.168.1.20", true)]
+    [InlineData("10.0.0.5", true)]
+    [InlineData("172.31.0.1", true)]
+    [InlineData("169.254.3.4", true)]
+    [InlineData("127.0.0.1", true)]
+    [InlineData("172.32.0.1", false)]
+    [InlineData("192.169.1.1", false)]
+    [InlineData("8.8.8.8", false)]
+    [InlineData("::1", false)]
+    public void OnlyTheLocalNetworkMayConnect(string address, bool isAllowed) =>
+        Assert.Equal(isAllowed, LocalNetwork.Contains(System.Net.IPAddress.Parse(address)));
 
     [Fact]
     public void TooLongNamesAreSkipped() => Assert.Null(SafePath.FromMac(new string('x', 260)));

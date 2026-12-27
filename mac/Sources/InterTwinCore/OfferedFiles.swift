@@ -8,6 +8,8 @@ public struct OfferedFiles: Sendable {
         public let path: String
         public let isFolder: Bool
         public let size: UInt64
+        /// Windows then warns before opening it, as macOS does.
+        public let isFromInternet: Bool
     }
 
     public enum Problem: Error { case tooMany }
@@ -33,7 +35,8 @@ public struct OfferedFiles: Sendable {
         let isFolder = values.isDirectory == true
         guard isFolder || values.isRegularFile == true else { return }
         guard items.count < limit else { throw Problem.tooMany }
-        items.append(Item(url: url, path: path, isFolder: isFolder, size: isFolder ? 0 : UInt64(values.fileSize ?? 0)))
+        items.append(Item(url: url, path: path, isFolder: isFolder, size: isFolder ? 0 : UInt64(values.fileSize ?? 0),
+                          isFromInternet: !isFolder && Quarantine.isDownload(url)))
         guard isFolder else { return }
         let inside = (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: Array(OfferedFiles.keys))) ?? []
         for child in inside.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) { try add(child, in: path + "/") }
@@ -41,7 +44,7 @@ public struct OfferedFiles: Sendable {
 
     func frames(offer: UInt32) -> [Frame] {
         items.map { item in
-            Frame(.offerItem, Frame.bytes(offer) + Data([item.isFolder ? 1 : 0])
+            Frame(.offerItem, Frame.bytes(offer) + Data([(item.isFolder ? 1 : 0) | (item.isFromInternet ? 2 : 0)])
                 + Frame.bytes(UInt32(item.size >> 32)) + Frame.bytes(UInt32(item.size & 0xffff_ffff)) + Data(item.path.utf8))
         } + [Frame(.offerEnd, Frame.bytes(offer) + Frame.bytes(UInt32(items.count)))]
     }

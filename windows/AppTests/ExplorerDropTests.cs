@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using InterTwin.App;
 using InterTwin.Core;
+using Microsoft.Win32.SafeHandles;
 using Xunit;
 using ComDataObject = System.Runtime.InteropServices.ComTypes.IDataObject;
 
@@ -17,8 +18,10 @@ namespace InterTwin.AppTests;
 /// <summary>Drops our virtual files onto a real folder, using the same Windows code that Explorer uses.</summary>
 public class ExplorerDropTests
 {
-    [Fact]
-    public void ExplorerCopiesFilesAndFoldersCompletely()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ExplorerCopiesFilesAndFoldersCompletely(bool isFromInternet)
     {
         byte[] large = new byte[3_000_001];
         new Random(1).NextBytes(large);
@@ -27,7 +30,7 @@ public class ExplorerDropTests
         {
             new OfferedItem(0, "Trip", true, 0),
             new OfferedItem(1, "Trip\\large.bin", false, large.Length),
-            new OfferedItem(2, "h\u00e4llo.txt", false, 2),
+            new OfferedItem(2, "h\u00e4llo.txt", false, 2, isFromInternet),
             new OfferedItem(3, "empty.txt", false, 0),
         }, 0, mac);
 
@@ -49,11 +52,22 @@ public class ExplorerDropTests
             Assert.Equal(large, File.ReadAllBytes(Path.Combine(folder, "Trip", "large.bin")));
             Assert.Equal("hi", File.ReadAllText(Path.Combine(folder, "h\u00e4llo.txt")));
             Assert.Equal(0, new FileInfo(Path.Combine(folder, "empty.txt")).Length);
+            Assert.Equal(isFromInternet, IsMarkedAsDownload(Path.Combine(folder, "h\u00e4llo.txt")));
+            Assert.Equal(isFromInternet, IsMarkedAsDownload(Path.Combine(folder, "Trip", "large.bin")));
         }
         finally
         {
             Directory.Delete(folder, recursive: true);
         }
+    }
+
+    /// <summary>Windows keeps the mark next to the contents, in a hidden stream that .NET Framework can't open.</summary>
+    private static bool IsMarkedAsDownload(string file)
+    {
+        using SafeFileHandle stream = CreateFile(file + ":Zone.Identifier", 0x80000000, 1, IntPtr.Zero, 3, 0, IntPtr.Zero);
+        if (stream.IsInvalid) { return false; }
+        using StreamReader reader = new(new FileStream(stream, FileAccess.Read));
+        return reader.ReadToEnd().Contains("ZoneId=3");
     }
 
     private static void Drop(FileOffer offer, string folder, FakeMac mac)
@@ -107,6 +121,9 @@ public class ExplorerDropTests
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern int SHCreateItemFromParsingName(string path, IntPtr context, ref Guid type, out IShellItem item);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern SafeFileHandle CreateFile(string name, uint access, uint share, IntPtr security, uint mode, uint flags, IntPtr template);
 
     [DllImport("ole32.dll")]
     private static extern int OleInitialize(IntPtr reserved);
