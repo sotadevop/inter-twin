@@ -8,6 +8,8 @@
 	<string>InterTwin</string>
 	<key>CFBundleExecutable</key>
 	<string>InterTwin</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

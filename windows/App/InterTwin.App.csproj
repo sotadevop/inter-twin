@@ -7,6 +7,8 @@
     <AssemblyName>InterTwin</AssemblyName>
     <RootNamespace>InterTwin.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Drawn from .github/cover.svg, like mac/AppIcon.icns. -->
+    <ApplicationIcon>app.ico</ApplicationIcon>
     <!-- On Windows, .NET adds this by itself. Written out, packages.lock.json is the same everywhere. The program still runs as 64-bit. -->
     <RuntimeIdentifiers>win-x86</RuntimeIdentifiers>
   </PropertyGroup>
@@ -14,5 +16,7 @@
     <!-- Compiled in instead of referenced, so the whole app is a single InterTwin.exe. -->
     <Compile Include="../Core/**/*.cs" Exclude="../Core/bin/**;../Core/obj/**" LinkBase="Core" />
     <Reference Include="System.Security" />
+    <!-- Once more for the window, because the icon of the program only reaches Explorer and the taskbar. -->
+    <EmbeddedResource Include="app.ico" />
   </ItemGroup>
 </Project>
