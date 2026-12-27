@@ -8,6 +8,7 @@ let package = Package(
         // Everything that can be tested without a screen.
         .target(name: "InterTwinCore"),
         .executableTarget(name: "InterTwin", dependencies: ["InterTwinCore"]),
+        .executableTarget(name: "DragProbe", dependencies: ["InterTwinCore"]),
         .testTarget(name: "InterTwinCoreTests", dependencies: ["InterTwinCore"]),
     ]
 )
