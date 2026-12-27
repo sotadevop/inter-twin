@@ -90,6 +90,11 @@ final class GuestTests: XCTestCase {
         XCTAssertNotNil(KeyboardLayout.current())
     }
 
+    func testTheMacContinuesWhereTheOtherMouseIs() throws {
+        XCTAssertEqual(try XCTUnwrap(RemotePointer(layout: layout, position: bottomCentre)).position, bottomCentre)
+        XCTAssertNil(RemotePointer(layout: layout, position: PCPosition(screen: 9, x: 0, y: 0)))
+    }
+
     func testTheTrackpadCanBringThePCAlong() {
         var pointer = GuestPointer(at: CGPoint(x: 10, y: 10), protectsMenuBar: false)
         XCTAssertEqual(pointer.move(by: CGVector(dx: 5, dy: 5), in: layout, staysOnMac: false), .onMac(CGPoint(x: 15, y: 15)))

@@ -67,6 +67,12 @@ public struct RemotePointer {
         self.point = point
     }
 
+    /// Continues where the PC's own mouse is. Nil if that screen is gone.
+    public init?(layout: DeskLayout, position: PCPosition) {
+        guard let screen = layout.pcScreen(position.screen) else { return nil }
+        self.init(layout: layout, screen: screen, point: position.point(on: screen))
+    }
+
     /// Where the pointer is, as a message to Windows.
     public var frame: Frame { .point(position) }
     public var position: PCPosition { PCPosition(point, on: screen) }

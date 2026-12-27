@@ -131,8 +131,8 @@ final class PointerCapture {
     /// The mouse of the PC went back to Windows. The trackpad and keyboard of the Mac come along, so
     /// there's only one pointer on the desk, and both keyboards type where it is.
     func join(at position: PCPosition) {
-        guard isEnabled, remote == nil, let screen = layout.pcScreen(position.screen) else { return }
-        begin(with: RemotePointer(layout: layout, screen: screen, point: position.point(on: screen)))
+        guard isEnabled, remote == nil, let pointer = RemotePointer(layout: layout, position: position) else { return }
+        begin(with: pointer)
     }
 
     private func begin(with pointer: RemotePointer) {

@@ -19,7 +19,7 @@ public struct PCPosition: Equatable, Sendable {
                   y: share(point.y, screen.frame.minY, screen.frame.height))
     }
 
-    public func point(on screen: DeskScreen) -> CGPoint {
+    func point(on screen: DeskScreen) -> CGPoint {
         CGPoint(x: screen.frame.minX + CGFloat(x) / 65535 * (screen.frame.width - 1),
                 y: screen.frame.minY + CGFloat(y) / 65535 * (screen.frame.height - 1))
     }
