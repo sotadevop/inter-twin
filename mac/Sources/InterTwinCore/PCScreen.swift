@@ -56,6 +56,8 @@ struct PayloadReader {
     mutating func uint16() throws -> UInt16 { UInt16(try uint8()) << 8 | UInt16(try uint8()) }
     mutating func uint32() throws -> UInt32 { UInt32(try uint16()) << 16 | UInt32(try uint16()) }
 
+    mutating func uint64() throws -> UInt64 { UInt64(try uint32()) << 32 | UInt64(try uint32()) }
+
     /// A text with its length in one byte.
     mutating func string() throws -> String {
         let bytes = try (0..<Int(try uint8())).map { _ in try uint8() }

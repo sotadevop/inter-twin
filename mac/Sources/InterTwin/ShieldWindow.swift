@@ -5,7 +5,9 @@ final class ShieldWindow: NSWindow {
     init(covering screen: NSScreen) {
         super.init(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
         isReleasedWhenClosed = false
-        level = .screenSaver // above everything, including the menu bar
+        // Above everything, including the menu bar, but just below files that are being dragged:
+        // windows above those never hear of a drag, and the file could land in whatever is underneath.
+        level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.draggingWindow)) - 1)
         isOpaque = false
         // Fully clear windows let clicks through, so it's black at 1%.
         backgroundColor = NSColor.black.withAlphaComponent(0.01)
@@ -28,6 +30,17 @@ final class ShieldWindow: NSWindow {
 }
 
 private final class ShieldView: NSView {
+    init() {
+        super.init(frame: .zero)
+        registerForDraggedTypes([.fileURL])
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    // Letting go of a file on Windows must not also drop it somewhere on the Mac.
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { [] }
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { [] }
+
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         trackingAreas.forEach(removeTrackingArea)

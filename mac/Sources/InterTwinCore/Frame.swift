@@ -3,6 +3,7 @@ import Foundation
 public enum FrameType: UInt8, Sendable {
     case hello = 1, commit, nonce, reveal, confirm, token, welcome, reject, ping
     case screens = 19, enter, point, button, scroll, leave, key, text
+    case offerItem = 30, offerEnd, drop, offerCancel, offerDone, read, data, readFailed
 }
 
 public enum RejectReason: UInt8, Sendable {
@@ -15,8 +16,8 @@ public enum ProtocolError: Error {
 
 /// One message of the protocol described in protocol/README.md.
 public struct Frame: Equatable, Sendable {
-    public static let protocolVersion: UInt8 = 2
-    public static let maxPayload = 1024
+    public static let protocolVersion: UInt8 = 3
+    public static let maxPayload = 65535
     static let headerSize = 3
 
     public let type: FrameType
@@ -59,7 +60,8 @@ public struct Frame: Equatable, Sendable {
         Data([type.rawValue]) + Frame.bytes(UInt16(payload.count)) + payload
     }
 
-    private static func bytes(_ value: UInt16) -> Data { Data([UInt8(value >> 8), UInt8(value & 0xff)]) }
+    static func bytes(_ value: UInt16) -> Data { Data([UInt8(value >> 8), UInt8(value & 0xff)]) }
+    static func bytes(_ value: UInt32) -> Data { bytes(UInt16(value >> 16)) + bytes(UInt16(value & 0xffff)) }
 }
 
 /// Cuts the incoming byte stream into frames.
@@ -75,7 +77,6 @@ public struct FrameReader {
         guard buffer.count >= Frame.headerSize else { return nil }
         let header = [UInt8](buffer.prefix(Frame.headerSize))
         let length = Int(header[1]) << 8 | Int(header[2])
-        guard length <= Frame.maxPayload else { throw ProtocolError.malformed("a frame of \(length) bytes is too large") }
         guard let type = FrameType(rawValue: header[0]) else { throw ProtocolError.malformed("unknown type \(header[0])") }
         guard buffer.count >= Frame.headerSize + length else { return nil }
         let payload = buffer.dropFirst(Frame.headerSize).prefix(length)

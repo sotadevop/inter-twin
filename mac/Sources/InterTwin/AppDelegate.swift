@@ -3,7 +3,8 @@ import InterTwinCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let storage = Storage()
-    private let capture = PointerCapture()
+    private let files = FileSender()
+    private lazy var capture = PointerCapture(files: files)
     private var settings = Settings()
     private var window: MainWindow?
     private var link: Link?
@@ -54,6 +55,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
 
         capture.send = { [weak self] frame in self?.link?.send(frame) }
+        files.send = { [weak self] frame in self?.link?.send(frame) }
+        files.onProblem = { [weak self] text in
+            guard let self, self.link != nil else { return }
+            self.window?.show(.connected, text, isPaired: true)
+        }
         capture.ping = { [weak self] in self?.link?.ping() }
         capture.timer.roundTrip = { [weak self] in self?.link?.roundTrip }
     }
@@ -92,8 +98,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .screens(let screens):
             pcScreens = screens
             updateLayout()
+        case .read(let request):
+            files.read(request)
+        case .offerDone(let offer):
+            files.finish(offer)
         case .ended(let reason):
             capture.disable() // first of all, give the pointer back
+            files.finishAll()
             if let activity { ProcessInfo.processInfo.endActivity(activity) }
             activity = nil
             link = nil

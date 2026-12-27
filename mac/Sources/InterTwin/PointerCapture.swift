@@ -37,6 +37,10 @@ final class PointerCapture {
 
     /// Set while the pointer is on Windows.
     private var remote: RemotePointer?
+    private let files: FileSender
+    private let fileDrag = FileDragWatcher()
+    /// Set while you hold files over Windows.
+    private var carriedOffer: UInt32?
     private var isEnabled = false
     private var exit = MacExit(protectsMenuBar: false)
     private var keys = KeyTranslator(isISOKeyboard: false)
@@ -51,6 +55,8 @@ final class PointerCapture {
     private var lastWakeAt: TimeInterval = 0
     private var previousApp: NSRunningApplication?
     private var observers: [NSObjectProtocol] = []
+
+    init(files: FileSender) { self.files = files }
 
     func enable() {
         guard !isEnabled else { return }
@@ -138,6 +144,8 @@ final class PointerCapture {
     private func leaveWindows(to point: CGPoint? = nil) {
         guard remote != nil else { return }
         remote = nil
+        if let carriedOffer { files.cancel(carriedOffer) } // you still hold the files, now on the Mac again
+        carriedOffer = nil
         send?(Frame(.leave)) // Windows then lets go of all keys and buttons
         shields.forEach { $0.orderOut(nil) }
         if isCursorHidden {
@@ -190,9 +198,16 @@ final class PointerCapture {
     /// Returns true if the event belongs to Windows and the Mac should ignore it.
     private func handle(_ event: NSEvent) -> Bool {
         guard remote != nil else {
-            // Only a plain movement crosses. Dragging files comes in a later version.
-            if event.type == .mouseMoved { watchForEdge(event) }
+            switch event.type {
+            case .leftMouseDown, .leftMouseUp: fileDrag.buttonChanged()
+            case .mouseMoved, .leftMouseDragged: watchForEdge(event)
+            default: break
+            }
             return false
+        }
+        if let carriedOffer {
+            carry(carriedOffer, event)
+            return true
         }
 
         switch event.type {
@@ -231,6 +246,23 @@ final class PointerCapture {
         return true
     }
 
+    /// While you hold files, only moving, letting go and Escape make sense.
+    private func carry(_ offer: UInt32, _ event: NSEvent) {
+        switch event.type {
+        case .leftMouseDragged, .mouseMoved:
+            move(event)
+        case .leftMouseUp:
+            fileDrag.buttonChanged()
+            carriedOffer = nil
+            files.drop(offer)
+        case .keyDown where event.keyCode == UInt16(kVK_Escape):
+            carriedOffer = nil
+            files.cancel(offer)
+        default:
+            break
+        }
+    }
+
     private func sendAll(_ frames: [Frame]) { frames.forEach { send?($0) } }
 
     private func press(_ button: UInt8, down: Bool) {
@@ -263,7 +295,11 @@ final class PointerCapture {
         if distance < PointerCapture.wakeDistance { wakeLink(at: event.timestamp) }
 
         if let next = exit.moved(to: location, by: CGVector(dx: event.deltaX, dy: event.deltaY), in: layout) {
+            // Selecting text or moving a Mac window stays on the Mac. Only files can come along.
+            let urls = event.type == .leftMouseDragged ? fileDrag.files() : []
+            guard event.type == .mouseMoved || !urls.isEmpty else { return }
             cross(to: next.screen, at: next.point, eventTime: event.timestamp)
+            if !urls.isEmpty { carriedOffer = files.offer(urls) }
         }
     }
 

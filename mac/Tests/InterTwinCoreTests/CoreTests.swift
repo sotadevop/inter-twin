@@ -52,12 +52,6 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(frames, [Frame.scroll(16, -24), Frame.point(screen: 1, x: 0x8000, y: 0xffff)])
     }
 
-    func testReaderRefusesOversizedFrames() {
-        var reader = FrameReader()
-        reader.append(Data([21, 0xff, 0xff]))
-        XCTAssertThrowsError(try reader.next())
-    }
-
     func testSettingsFromTheFirstVersionStillOpen() throws {
         let old = #"{"macID":"AAAAAAAAAAAAAAAAAAAAAA==","host":"pc","pairedPC":{"certificateHash":"AQ==","token":"Ag=="}}"#
         let settings = try JSONDecoder().decode(Settings.self, from: Data(old.utf8))

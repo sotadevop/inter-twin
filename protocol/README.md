@@ -1,4 +1,4 @@
-# InterTwin protocol, version 2
+# InterTwin protocol, version 3
 
 The Windows PC listens on TCP port 47800. The Mac connects to it. Everything travels
 inside TLS 1.2 or newer, with a self-signed certificate that the Windows app creates
@@ -9,7 +9,7 @@ on its first start.
 | Field   | Size    | Meaning                                  |
 |---------|---------|------------------------------------------|
 | type    | 1 byte  | see below                                |
-| length  | 2 bytes | payload size, at most 1024               |
+| length  | 2 bytes | payload size, at most 65535              |
 | payload | n bytes | depends on the type                      |
 
 All numbers are big-endian.
@@ -33,11 +33,26 @@ All numbers are big-endian.
 | 24   | leave   | Mac to PC | empty: the pointer is back on the Mac, let go of all keys and buttons |
 | 25   | key     | Mac to PC | flags (1: 1 = down, 2 = extended key), scan code (2) |
 | 26   | text    | Mac to PC | UTF-16: a finished symbol, typed as it is |
+| 30   | offer item   | Mac to PC | offer (4), flags (1: 1 = folder), size (8), path (UTF-8, "/" between folders) |
+| 31   | offer end    | Mac to PC | offer (4), number of items (4): the person holds these files over Windows |
+| 32   | drop         | Mac to PC | offer (4): the person let go |
+| 33   | offer cancel | Mac to PC | offer (4): the person went back to the Mac or pressed Escape |
+| 34   | offer done   | PC to Mac | offer (4): nothing more will be read |
+| 35   | read         | PC to Mac | request (4), offer (4), item (4: its place in the list, from 0), offset (8), length (4, at most 60000) |
+| 36   | data         | Mac to PC | request (4), contents |
+| 37   | read failed  | Mac to PC | request (4) |
 
 The Mac knows how all screens stand on the desk, so it alone decides where the pointer is.
 
 If nothing arrives for 6 seconds, either side closes the link. The Mac then frees its
 pointer, and the PC releases every button it was holding.
+
+## Files
+
+The Mac first sends only names and sizes, at most 10,000 items. Contents travel after the
+drop, when Windows asks for them. The Mac answers only for items of a dropped offer, and only
+by number, so the PC can't ask for any other file. The PC treats names as untrusted: it refuses
+paths such as `../x` and replaces characters that Windows doesn't allow.
 
 ## Pairing
 

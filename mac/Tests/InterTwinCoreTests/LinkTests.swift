@@ -13,23 +13,8 @@ final class LinkTests: XCTestCase {
 
     func testPairsReconnectsAndControls() throws {
         let macID = Pairing.randomBytes(Pairing.macIDSize)
-        var saved: PairedPC?
+        let known = try pair(macID)
 
-        let firstReady = expectation(description: "paired and ready")
-        var first: Link?
-        first = Link(host: "127.0.0.1", port: try port(), macID: macID, known: nil) { event in
-            switch event {
-            case .code: first?.confirmCode()
-            case .paired(let pc): saved = pc
-            case .ready: firstReady.fulfill()
-            default: break
-            }
-        }
-        first?.start()
-        wait(for: [firstReady], timeout: 15)
-        first?.close()
-
-        let known = try XCTUnwrap(saved)
         let answered = expectation(description: "the PC got the position and the text")
         var seen: [String] = []
         var second: Link?
@@ -49,6 +34,63 @@ final class LinkTests: XCTestCase {
         second?.start()
         wait(for: [answered], timeout: 15)
         second?.close()
+    }
+
+    func testFilesArriveCompletely() throws {
+        let macID = Pairing.randomBytes(Pairing.macIDSize)
+        let known = try pair(macID)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Trip-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let large = Data((0..<1_000_001).map { UInt8(truncatingIfNeeded: $0 &* 7) })
+        try large.write(to: folder.appendingPathComponent("large.bin"))
+        try Data().write(to: folder.appendingPathComponent("nothing.txt"))
+
+        func result(_ name: String, _ contents: Data) -> String {
+            let hash = Pairing.hash(contents).prefix(4).map { String(format: "%02X", $0) }.joined()
+            return "\(name) \(contents.count) \(hash)"
+        }
+        let top = folder.lastPathComponent
+        let expected = [top, result("\(top)\\large.bin", large), result("\(top)\\nothing.txt", Data())].joined(separator: ";")
+
+        let arrived = expectation(description: "the PC read everything and is done")
+        arrived.expectedFulfillmentCount = 2
+        let files = FileSender()
+        files.onProblem = { XCTFail($0) }
+        var link: Link?
+        files.send = { link?.send($0) }
+        link = Link(host: "127.0.0.1", port: try port(), macID: macID, known: known) { event in
+            switch event {
+            case .ready: files.drop(files.offer([folder]))
+            case .read(let request): files.read(request)
+            case .offerDone(let offer):
+                files.finish(offer)
+                arrived.fulfill()
+            case .screens(let screens) where screens[0].label == expected: arrived.fulfill()
+            default: break
+            }
+        }
+        link?.start()
+        wait(for: [arrived], timeout: 15)
+        link?.close()
+    }
+
+    private func pair(_ macID: Data) throws -> PairedPC {
+        var saved: PairedPC?
+        let ready = expectation(description: "paired and ready")
+        var link: Link?
+        link = Link(host: "127.0.0.1", port: try port(), macID: macID, known: nil) { event in
+            switch event {
+            case .code: link?.confirmCode()
+            case .paired(let pc): saved = pc
+            case .ready: ready.fulfill()
+            default: break
+            }
+        }
+        link?.start()
+        wait(for: [ready], timeout: 15)
+        link?.close()
+        return try XCTUnwrap(saved)
     }
 
     func testRefusesAPCWithAnotherCertificate() throws {

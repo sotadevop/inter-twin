@@ -20,6 +20,10 @@ public enum LinkEvent: Sendable {
     case ready
     /// The PC's monitors. Comes right after `ready`, and again whenever they change.
     case screens([PCScreen])
+    /// Windows wants a piece of an offered file.
+    case read(ReadRequest)
+    /// Windows doesn't need the files of this offer any more.
+    case offerDone(UInt32)
     case ended(String)
 }
 
@@ -196,6 +200,11 @@ public final class Link {
             onEvent(.ready)
         case .screens where isReady:
             onEvent(.screens(try PCScreen.list(from: frame)))
+        case .read where isReady:
+            onEvent(.read(try ReadRequest(frame)))
+        case .offerDone where isReady:
+            var reader = PayloadReader(try frame.expect(size: 4).payload)
+            onEvent(.offerDone(try reader.uint32()))
         case .reject:
             end(Link.explain(RejectReason(rawValue: try frame.expect(size: 1).payload[0])))
         default:
