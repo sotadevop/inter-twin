@@ -20,8 +20,8 @@ public readonly struct ScreenArea(int left, int top, int right, int bottom, doub
 /// <summary>Works out where the Windows pointer goes, and when it returns to the Mac.</summary>
 public sealed class PointerMap
 {
-    /// <summary>How far to push past the bottom edge before returning, so a tiny slip doesn't switch computers.</summary>
-    public const double ReturnPush = 40;
+    /// <summary>How far to push past the bottom edge before returning, so a trembling finger doesn't switch computers.</summary>
+    public const double ReturnPush = 5;
 
     private readonly IReadOnlyList<ScreenArea> screens;
     private readonly ScreenArea entry;

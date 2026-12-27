@@ -61,10 +61,10 @@ public class CoreTests
     {
         PointerMap map = Map();
         map.Enter(32768);
-        Assert.Null(map.Move(0, 10));
+        Assert.Null(map.Move(0, 3));
         Assert.Null(map.Move(0, -100));
-        Assert.Null(map.Move(0, 110));
-        ushort? position = map.Move(0, 60);
+        Assert.Null(map.Move(0, 100));
+        ushort? position = map.Move(0, 10);
         Assert.NotNull(position);
         Assert.InRange((int)position!.Value, 32700, 32830);
     }

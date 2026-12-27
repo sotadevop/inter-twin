@@ -1,7 +1,7 @@
 # InterTwin
 
 Use a Mac and a Windows PC side by side as if they were one computer. Push the pointer
-against the top edge of the Mac screen and it continues on the Windows monitor above it.
+over the top edge of the Mac screen and it continues on the Windows monitor above it.
 
 ## What works in version 0.1
 

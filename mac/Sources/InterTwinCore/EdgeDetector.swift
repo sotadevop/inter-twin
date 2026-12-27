@@ -2,11 +2,11 @@ import CoreGraphics
 
 /// Decides when the pointer crosses the top edge.
 ///
-/// Reaching the edge isn't enough, because that happens every time you use the menu bar.
-/// You have to keep pushing against it for a moment.
+/// Moving up at the very edge is enough. Asking for more of a push would protect the menu bar
+/// better, but measurements showed that even 25 points felt like a stop of a quarter second.
 public struct EdgeDetector {
     /// In points. Higher means fewer accidental crossings, lower means less waiting at the edge.
-    public static let requiredPush: CGFloat = 25
+    public static let requiredPush: CGFloat = 1
     private static let edgeThickness: CGFloat = 2
 
     private var push: CGFloat = 0

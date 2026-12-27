@@ -226,6 +226,8 @@ final class PointerCapture {
 
         if let position = detector.moved(to: location, deltaY: event.deltaY, screen: screen.frame) {
             cross(at: position, eventTime: event.timestamp)
+            // The movement that hit the edge goes on over there, so the pointer keeps its speed.
+            if let (dx, dy) = movement.add(event.deltaX, event.deltaY) { send?(.pair(.move, dx, dy)) }
         }
     }
 

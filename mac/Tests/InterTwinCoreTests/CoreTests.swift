@@ -49,13 +49,13 @@ final class CoreTests: XCTestCase {
 
     private let screen = CGRect(x: 0, y: 0, width: 1000, height: 600)
 
-    func testTouchingTheMenuBarDoesNotCrossButPushingDoes() {
+    func testOnlyMovingUpAtTheVeryEdgeCrosses() {
         var detector = EdgeDetector()
         let top = CGPoint(x: 500, y: 600)
-        XCTAssertNil(detector.moved(to: top, deltaY: -15, screen: screen))
-        XCTAssertNil(detector.moved(to: CGPoint(x: 500, y: 590), deltaY: 10, screen: screen))
-        XCTAssertNil(detector.moved(to: top, deltaY: -15, screen: screen))
-        XCTAssertEqual(detector.moved(to: top, deltaY: -15, screen: screen), 32768)
+        XCTAssertNil(detector.moved(to: CGPoint(x: 500, y: 590), deltaY: -30, screen: screen)) // in the menu bar
+        XCTAssertNil(detector.moved(to: top, deltaY: 0, screen: screen)) // sideways along the edge
+        XCTAssertNil(detector.moved(to: top, deltaY: 5, screen: screen))
+        XCTAssertEqual(detector.moved(to: top, deltaY: -5, screen: screen), 32768)
     }
 
     func testSmallMovementsAreNotLost() {

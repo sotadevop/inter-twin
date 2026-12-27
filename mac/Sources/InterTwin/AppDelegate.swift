@@ -75,7 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             activity = ProcessInfo.processInfo.beginActivity(
                 options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical], reason: "Steering the PC")
             capture.enable()
-            window?.show(.connected, "Connected. Push the pointer against the top edge to go to Windows.", isPaired: true)
+            window?.show(.connected, "Connected. Move the pointer over the top edge to go to Windows.", isPaired: true)
         case .leave(let position):
             capture.returnToMac(at: position)
         case .ended(let reason):

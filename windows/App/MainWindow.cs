@@ -103,7 +103,7 @@ internal sealed class MainWindow : Form, ILinkHandler
         }
     }
 
-    public void Connected() => OnWindow(() => status.Text = "Connected. Push the Mac pointer against the top edge.");
+    public void Connected() => OnWindow(() => status.Text = "Connected. Move the Mac pointer over its top edge.");
 
     public void Disconnected()
     {
