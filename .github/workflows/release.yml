@@ -27,13 +27,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Read the version, which must be the same on both sides
+      - name: Read the version, which both apps share
         id: read
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' windows/Directory.Build.props)
-          grep -qF "<string>$version</string>" mac/Info.plist
+          version=$(cat VERSION)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           released=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
           if grep -qxF "v$version" <<< "$released"; then is_new=false; else is_new=true; test -f "release-notes/v$version.md"; fi
           echo "Version $version, new: $is_new"
@@ -65,6 +65,7 @@ jobs:
           disk="$RUNNER_TEMP/image"
           hdiutil attach -quiet -nobrowse -readonly -mountpoint "$disk" mac/build/InterTwin.dmg
           [[ "$(ls "$disk")" == "InterTwin.app" ]]
+          [[ "$(plutil -extract CFBundleShortVersionString raw "$disk/InterTwin.app/Contents/Info.plist")" == "$(cat VERSION)" ]]
           codesign --verify --deep --strict --all-architectures "$disk/InterTwin.app"
           codesign -d -r- "$disk/InterTwin.app" 2>/dev/null | grep "certificate leaf"
           strings "$disk/InterTwin.app/Contents/MacOS/InterTwin" > "$RUNNER_TEMP/text"
