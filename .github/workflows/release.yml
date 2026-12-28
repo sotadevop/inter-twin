@@ -97,7 +97,7 @@ jobs:
       - name: Check that it's only the two apps, without personal data
         run: |
           [[ "$(ls release | xargs)" == "InterTwin.dmg InterTwin.exe" ]]
-          sha256sum release/*
+          (cd release && sha256sum InterTwin.dmg InterTwin.exe) | tee SHA256SUMS.txt
           { strings release/InterTwin.exe; strings -el release/InterTwin.exe; } > /tmp/text
           ! grep -iE '[\\/]users[\\/]|icloud|claude\.ai' /tmp/text
       - name: Publish
@@ -105,5 +105,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.version.outputs.number }}
         run: |
-          gh release create "v$VERSION" release/InterTwin.exe release/InterTwin.dmg --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          gh release create "v$VERSION" release/InterTwin.exe release/InterTwin.dmg SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "InterTwin $VERSION" --notes-file "release-notes/v$VERSION.md"
