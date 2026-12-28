@@ -1,25 +1,51 @@
 # InterTwin
 
-Use a Mac and a Windows PC side by side as if they were one computer. Push the pointer
-over the edge of a Mac screen and it continues on the Windows screen that stands there.
+Use a Mac and a Windows PC side by side as one computer: push the pointer over the edge of one screen and it goes on
+at the other, with keyboard, files and clipboard. Two native apps: one for macOS, one for Windows.
 
-## What works in version 0.7
+## Requirements
 
-- The Mac's trackpad and keyboard steer Windows while the pointer is there.
-- **The way back:** the mouse and keyboard of the PC steer the Mac too. Push the Windows pointer
-  over an edge where a Mac screen stands. This needs a permission, see below.
+- A Mac with macOS 13 or later, and a PC with Windows 10 or 11.
+- Both on the same network. InterTwin doesn't work over the internet.
+- Nothing else: the Windows app uses .NET Framework 4.8, which is part of Windows.
+
+## Install
+
+Both computers need InterTwin. [SotaHub](https://github.com/sotadevop/sota-hub) installs and updates it on both.
+By hand, take the files from the [latest release](../../releases/latest):
+
+1. **Windows:** open `InterTwin.exe`. The first time, Windows asks whether it may use the network. Allow **private**
+   networks only.
+2. **Mac:** open `InterTwin.dmg` and drag **InterTwin** into your Applications folder. The app is not notarized by Apple (that
+   needs a paid developer account), so macOS blocks the first start. Open **System Settings > Privacy & Security**,
+   scroll down and click **Open Anyway**. macOS also asks whether InterTwin may use the local network. Allow it.
+3. **Pair them:** click **Pair a Mac** on Windows, enter the address it shows on the Mac, press **Connect**, and compare
+   the 6-digit codes on both screens. From then on, the connection is encrypted.
+4. **To steer the Mac from Windows,** click **Allow...** in the Mac window and follow the steps. The permission is called
+   Accessibility up to macOS 26, Device Control and Data Access from 27.0, and System & App Protection Override
+   from 27.3.
+
+## Features
+
+### Pointer and keyboard
+
+- **Both ways:** the Mac's trackpad and keyboard steer Windows, and the mouse and keyboard of the PC steer the Mac.
 - **One pointer:** both mice and both keyboards work where the pointer is. The other one is hidden.
-- Both computers may have different keyboard layouts. You get the letter that's on the key you press.
 - **Screen placement:** drag the screens in the Mac window to where they stand on your desk.
-- An optional protection for the menu bar: cross only after a short push at the top edge.
-- **Files:** drag files or folders over the edge, keep holding, and drop them into any Explorer
-  folder. They are copied, so the originals stay on the Mac. Escape or going back cancels.
-- **Files, the other way:** the mouse of the PC drags files and folders from Windows into Finder. Escape cancels.
-- **Shared clipboard:** copy text or a picture on one computer, paste it on the other. It's off until
-  you turn it on in the Mac window, see below.
-- Pairing with a 6-digit code, then an encrypted connection.
+- **Different keyboard layouts** are fine. You get the letter that's on the key you press.
+- **Menu bar protection,** if you want it: cross only after a short push at the top edge.
 
-Not there yet: dragging files from Windows to the Mac with the trackpad or mouse of the Mac.
+### Files
+
+- **From the Mac to Windows:** drag files or folders over the edge, keep holding, and drop them into any Explorer folder.
+  Going back to the Mac cancels.
+- **From Windows to the Mac:** the mouse of the PC drags files and folders into Finder.
+- **Copied, not moved:** the originals stay where they are. Escape cancels.
+
+### Clipboard
+
+- **Shared clipboard:** copy text or a picture on one computer, paste it on the other.
+- **Off at first.** You turn it on in the Mac window. [More below](#the-shared-clipboard).
 
 ## Keyboard
 
@@ -42,62 +68,9 @@ Not there yet: dragging files from Windows to the Mac with the trackpad or mouse
 
 Each computer reads its own keys only while its pointer is on the other one.
 
-## Start it
-
-**Windows:** open `InterTwin.exe`. The first time, Windows asks whether it may use the
-network. Allow **private** networks only.
-
-**Mac:** install `InterTwin.dmg` from the latest release, best with SotaHub, which also updates it.
-Apple hasn't checked the app. If you install it by hand, macOS blocks the first start until you
-click **Open Anyway** in System Settings > Privacy & Security.
-
-To build it yourself you need Xcode or Apple's command line developer tools. Once per Mac, create a
-signing certificate, so that macOS recognises InterTwin after an update. Then build and install it:
-
-    mac/make-identity.sh
-    mac/make-app.sh --install
-
-The app is then in the Applications folder of your account. `mac/make-dmg.sh` packs the
-built app into `InterTwin.dmg`. Build it on the same Mac each time: another certificate would make
-macOS forget the permissions. For a quick try without installing,
-`swift run --package-path mac InterTwin` works too, but then Windows can't steer the Mac.
-
-macOS asks whether InterTwin may use the local network. To steer the Mac from Windows, click
-**Allow...** in the window and follow the steps. The permission is called Accessibility up to macOS 26,
-Device Control and Data Access from 27.0, and System & App Protection Override from 27.3.
-
-To pair, click **Pair a Mac** on Windows, enter the address it shows on the Mac, press
-**Connect**, and compare the codes on both screens.
-
-## Layout
-
-| Folder            | What it is                                                    |
-|-------------------|---------------------------------------------------------------|
-| `protocol/`       | how both apps talk to each other, and shared test values       |
-| `mac/`            | the Mac app (Swift, only Apple's own frameworks)              |
-| `windows/Core`    | the Windows logic without a window                            |
-| `windows/App`     | the Windows app (C#, only what is part of Windows)            |
-| `windows/AppTests` | drops files into a real folder, using Explorer's own code      |
-| `windows/Loopback`| test helper: lets the Mac tests talk to the real server code  |
-
-The Windows app uses .NET Framework 4.8 because it's part of Windows 10 and 11, so there
-is nothing to install.
-
-## Limits of dragging files
-
-- At most 10,000 files and folders at once. Aliases, links and `.DS_Store` files are left out.
-- Things that aren't files yet don't work, such as pictures straight from Photos or attachments from Mail.
-- Windows programs that run as administrator don't accept the drop. That's a Windows rule.
-- From Windows to the Mac, you can't go back to Windows while you hold the files. Press Escape instead.
-- From Windows to the Mac, Finder takes the files, and so do apps that can take files which don't exist yet.
-  Some apps don't. Drop the files in Finder first, and drag them on from there.
-
-## Limits of the way back
-
-- While a program that runs as administrator is in front, Windows hides mouse and keyboard from
-  InterTwin, so you can't cross over from there.
-- After Alt-Tab on Windows, each computer has its own pointer again until you next cross an edge.
-- Caps Lock and media keys aren't passed on to the Mac.
+While you're on Windows, the Mac pointer is hidden and the Mac ignores clicks and typing.
+Command-Tab always brings the pointer back to the Mac. If the connection drops, it comes back
+by itself within a few seconds.
 
 ## The shared clipboard
 
@@ -109,7 +82,7 @@ is nothing to install.
 - What arrives stays out of the Windows clipboard history, Microsoft's cloud, and Apple's Universal Clipboard.
 - Copied files don't go along. Drag them instead.
 
-## Security
+## Safety
 
 - Nothing is accepted without pairing, and pairing only works for 2 minutes after a click.
 - Windows only answers devices on your own network, never addresses from the internet. Whoever hasn't
@@ -134,6 +107,67 @@ is nothing to install.
 - The Mac permission for the way back is powerful: macOS only gives it as a whole. The app is signed
   with a hardened runtime, so other programs can't load code into it to use that permission.
 
-While you're on Windows, the Mac pointer is hidden and the Mac ignores clicks and typing.
-Command-Tab always brings the pointer back to the Mac. If the connection drops, it comes back
-by itself within a few seconds.
+## Where things are stored
+
+| What | Where |
+|---|---|
+| Settings on the Mac | `~/Library/Application Support/InterTwin/settings.json` |
+| Pairing on the Mac | the login keychain, as "InterTwin" |
+| Pairing on Windows, encrypted | `%LOCALAPPDATA%\InterTwin\` |
+
+## Known limitations
+
+### Dragging files
+
+- Dragging files from Windows to the Mac doesn't work yet with the trackpad or mouse of the Mac.
+- At most 10,000 files and folders at once. Aliases, links and `.DS_Store` files are left out.
+- Things that aren't files yet don't work, such as pictures straight from Photos or attachments from Mail.
+- Windows programs that run as administrator don't accept the drop. That's a Windows rule.
+- From Windows to the Mac, you can't go back to Windows while you hold the files. Press Escape instead.
+- From Windows to the Mac, Finder takes the files, and so do apps that can take files which don't exist yet.
+  Some apps don't. Drop the files in Finder first, and drag them on from there.
+
+### Steering the Mac from Windows
+
+- While a program that runs as administrator is in front, Windows hides mouse and keyboard from
+  InterTwin, so you can't cross over from there.
+- After Alt-Tab on Windows, each computer has its own pointer again until you next cross an edge.
+- Caps Lock and media keys aren't passed on to the Mac.
+
+## Building from source
+
+**Windows:** you need the .NET 10 SDK. Then run:
+
+```sh
+dotnet build windows/App -c Release
+```
+
+The output is `windows/App/bin/Release/net48/InterTwin.exe`.
+
+**Mac:** you need Xcode or Apple's command line developer tools. Once per Mac, create a signing certificate, so that macOS
+recognises InterTwin after an update. Then build and install it:
+
+```sh
+mac/make-identity.sh
+mac/make-app.sh --install
+```
+
+The app is then in the Applications folder of your account. `mac/make-dmg.sh` packs the built app into `InterTwin.dmg`.
+Build it on the same Mac each time: another certificate would make macOS forget the permissions. For a quick try
+without installing, `swift run --package-path mac InterTwin` works too, but then Windows can't steer the Mac.
+
+GitHub builds and tests both apps on every push. A new version number on `main` is published by itself once all tests pass.
+
+| Folder            | What it is                                                    |
+|-------------------|---------------------------------------------------------------|
+| `protocol/`       | how both apps talk to each other, and shared test values       |
+| `mac/`            | the Mac app (Swift, only Apple's own frameworks)              |
+| `windows/Core`    | the Windows logic without a window                            |
+| `windows/App`     | the Windows app (C#, only what is part of Windows)            |
+| `windows/AppTests` | drops files into a real folder, using Explorer's own code      |
+| `windows/Loopback`| test helper: lets the Mac tests talk to the real server code  |
+
+## License
+
+[GNU General Public License v3.0](LICENSE). You may use, change and share InterTwin, but any distributed version,
+including a modified one, must be released under the GPL-3.0 with its source code.

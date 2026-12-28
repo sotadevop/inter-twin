@@ -40,6 +40,7 @@ internal sealed class MainWindow : Form, ILinkHandler
             () => server?.DropFiles());
         clipboard = new SharedClipboard(clip => server?.OfferClip(clip));
         Text = "InterTwin";
+        Icon = new Icon(typeof(MainWindow), "app.ico");
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
         ClientSize = new Size(480, 280);

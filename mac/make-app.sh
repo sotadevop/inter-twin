@@ -13,8 +13,9 @@ fi
 
 swift build -c release
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Info.plist "$app/Contents/"
+cp AppIcon.icns "$app/Contents/Resources/"
 cp "$(swift build -c release --show-bin-path)/InterTwin" "$app/Contents/MacOS/"
 # The hardened runtime stops other programs from loading code into InterTwin and using its permissions.
 codesign --force --sign "$name" --options runtime --timestamp=none "$app"
