@@ -11,7 +11,7 @@ at the other, with keyboard, files and clipboard. Two native apps: one for macOS
 
 ## Install
 
-Both computers need InterTwin. SotaHub installs and updates it on both. By hand, take the files from the
+Both computers need InterTwin. [SotaHub](https://github.com/sotadevop/sota-hub) installs and updates it on both. By hand, take the files from the
 [latest release](../../releases/latest):
 
 1. **Windows:** open `InterTwin.exe`. The first time, Windows asks whether it may use the network. Allow **private**
