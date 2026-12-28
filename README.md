@@ -11,8 +11,8 @@ at the other, with keyboard, files and clipboard. Two native apps: one for macOS
 
 ## Install
 
-Both computers need InterTwin. [SotaHub](https://github.com/sotadevop/sota-hub) installs and updates it on both. By hand, take the files from the
-[latest release](../../releases/latest):
+Both computers need InterTwin. [SotaHub](https://github.com/sotadevop/sota-hub) installs and updates it on both.
+By hand, take the files from the [latest release](../../releases/latest):
 
 1. **Windows:** open `InterTwin.exe`. The first time, Windows asks whether it may use the network. Allow **private**
    networks only.
@@ -166,3 +166,8 @@ GitHub builds and tests both apps on every push. A new version number on `main` 
 | `windows/App`     | the Windows app (C#, only what is part of Windows)            |
 | `windows/AppTests` | drops files into a real folder, using Explorer's own code      |
 | `windows/Loopback`| test helper: lets the Mac tests talk to the real server code  |
+
+## License
+
+[GNU General Public License v3.0](LICENSE). You may use, change and share InterTwin, but any distributed version,
+including a modified one, must be released under the GPL-3.0 with its source code.
