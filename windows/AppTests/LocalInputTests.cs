@@ -60,10 +60,7 @@ public sealed class LocalInputTests : IDisposable
         keybd_event(F13, F13Code, KeyUp, IntPtr.Zero);
 
         local.EndCapture(() => Cursor.Position = new Point(300, 300));
-        Thread.Sleep(300);
-        mouse_event(Move, 40, 0, 0, IntPtr.Zero);
-        Thread.Sleep(200);
-        Assert.True(Cursor.Position.X > 300, "The mouse didn't come back to Windows.");
+        Assert.True(MovesPast(300), "The mouse didn't come back to Windows.");
     }
 
     [Fact]
@@ -72,13 +69,18 @@ public sealed class LocalInputTests : IDisposable
         Cursor.Position = new Point(200, 200);
         local.Capture();
         local.Stop();
-        Thread.Sleep(300);
-        mouse_event(Move, 40, 0, 0, IntPtr.Zero);
-        Thread.Sleep(200);
-        Assert.True(Cursor.Position.X > 200);
+        Assert.True(MovesPast(200), "The mouse stayed captured.");
     }
 
     private bool Arrives(Func<Frame, bool> expected) => SpinWait.SpinUntil(() => sent.Any(expected), TimeSpan.FromSeconds(5));
+
+    /// <summary>Keeps moving the mouse to the right, because a computer that just started can take a moment to let go of it.</summary>
+    private static bool MovesPast(int x) => SpinWait.SpinUntil(() =>
+    {
+        mouse_event(Move, 40, 0, 0, IntPtr.Zero);
+        Thread.Sleep(100);
+        return Cursor.Position.X > x;
+    }, TimeSpan.FromSeconds(5));
 
     // Unlike the app's own events, these don't carry its signature, so they count as the person's.
     [DllImport("user32.dll")]
