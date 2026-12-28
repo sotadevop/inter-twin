@@ -2,6 +2,7 @@ name: Release
 
 # Tests main, and publishes the apps for Windows and the Mac by itself, as soon as main has a version number that
 # isn't released yet and all tests pass. So only raise the version when it should go out.
+# The version is in the file VERSION, and each one needs its notes in release-notes/.
 # If a run failed for a temporary reason, such as a network error, it can also be started by hand under Actions.
 on:
   push:
