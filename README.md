@@ -156,7 +156,8 @@ The app is then in the Applications folder of your account. `mac/make-dmg.sh` pa
 Build it on the same Mac each time: another certificate would make macOS forget the permissions. For a quick try
 without installing, `swift run --package-path mac InterTwin` works too, but then Windows can't steer the Mac.
 
-GitHub builds and tests both apps on every push. A new version number on `main` is published by itself once all tests pass.
+GitHub builds and tests both apps on every push. Both apps take their version number from the file `VERSION`.
+A new number there is published by itself once it's on `main` and all tests pass.
 
 | Folder            | What it is                                                    |
 |-------------------|---------------------------------------------------------------|

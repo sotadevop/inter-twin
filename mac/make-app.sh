@@ -15,6 +15,8 @@ swift build -c release
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Info.plist "$app/Contents/"
+# The Windows app takes its number from the same file, so the two can't differ.
+plutil -insert CFBundleShortVersionString -string "$(cat ../VERSION)" "$app/Contents/Info.plist"
 cp AppIcon.icns "$app/Contents/Resources/"
 cp "$(swift build -c release --show-bin-path)/InterTwin" "$app/Contents/MacOS/"
 # The hardened runtime stops other programs from loading code into InterTwin and using its permissions.

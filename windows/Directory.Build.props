@@ -5,7 +5,8 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Deterministic>true</Deterministic>
-    <Version>0.7.1</Version>
+    <!-- The same file gives the Mac app its number, so the two can't differ. -->
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../VERSION').Trim())</Version>
     <!-- Some .NET SDK versions can't read SHA-256 repositories yet and stop the build, so don't ask Git at all. -->
     <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
     <!-- Remembers the checksum of every package in packages.lock.json. GitHub refuses to build with anything else. -->
